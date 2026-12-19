@@ -25,10 +25,6 @@ for decisions that future changes must preserve.
 
 ## Priorities
 
-Rehearse the [native package workflow](CONTRIBUTING.md#release-packages) on
-GitHub Actions before tagging the [0.1.0 public beta](CHANGELOG.md). Review
-the six packages and checksums in the draft before publishing.
-
 1. Reproduce the interrupted switch with the [strict two-output capture](tests/README.md#lifecycle-stress).
    Keep both channels under test. Prefer a small native fix. Reject any change
    that risks staying muted after failure or carrying the previous output's

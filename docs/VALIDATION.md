@@ -8,10 +8,35 @@ the desktop's audio session. Stop if isolation is unavailable. Start with the
 smallest affected suite, then cover its callers. A GUI test alone does not
 establish [headless parity](../ARCHITECTURE.md#process-ownership).
 
+## 0.1.0 beta candidate — 19 December 2026
+
+At `7e7cb69` on Arch Linux x86-64 (GCC 16.2.1, PipeWire 1.6.12, WirePlumber
+0.5.21, GTK 4.24.2, libadwaita 1.10.0, GNOME Shell 51.2), `make check`,
+`make check-gui`, `make check-gnome`, `make check-stress` and `make check-supervision`
+passed in isolation. The supervision test used a temporary delegated scope
+for simulated login and logout, competing starts, upgrades and crash recovery.
+The scope was collected after the test.
+
+GitHub Actions built and clean-installed all six packages, checking the engine without GTK
+and the matching desktop client without GNOME Shell. This did not test real
+hardware, desktop login or sleep/wake.
+
+- Sustained playback verified 2,880,000 stereo frames plus the convolver tail.
+  Compatible engine replacement preserved 96,000 exact frames. Incompatible
+  replacements required explicit deactivation.
+- Across 24 strictly decoded interrupted switches there was no wrong output,
+  overlap or backward step. Silence totalled 51,200 frames (longest 3,072);
+  50,176 source frames were skipped. This does not close the [one-channel
+  issue](ROUTING.md#switching-measurements-and-limits).
+- The long run completed 400 switches, 400 edits, 200 bypass/restore pairs,
+  12 suspensions and 50 shutdown cycles without leftover processes, links or
+  runtime files. WirePlumber logged [teardown assertions](ROUTING.md#deactivation-and-wireplumber):
+  20 in the regular Follow cases and 102 in stress. Broadway reported five
+  GDK frame-timing warnings.
+
 ## Distribution coverage
 
-These results cover x86-64 development builds. The [release checks](#release-checks)
-for the 0.1.0 public beta are still pending.
+These earlier results cover x86-64 development builds.
 
 | Environment | PipeWire | WirePlumber | Coverage |
 | --- | --- | --- | --- |

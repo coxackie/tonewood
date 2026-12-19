@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — First public beta (unreleased)
+## 0.1.0 — First public beta
 
 Tonewood processes stereo playback across applications, with or without a GUI.
 It [requires](GUIDE.md#requirements) PipeWire 1.6.8 or newer and WirePlumber
@@ -8,7 +8,7 @@ It [requires](GUIDE.md#requirements) PipeWire 1.6.8 or newer and WirePlumber
 
 ### Packages
 
-The [planned x86-64 packages](packaging/README.md) target Arch Linux, Fedora 45
+The [x86-64 packages](packaging/README.md) target Arch Linux, Fedora 45
 and Ubuntu 26.10. Choose `tonewood` for headless use or add the matching
 `tonewood-gtk` package for the desktop. So far, [desktop testing](docs/VALIDATION.md#distribution-coverage)
 has been on Arch Linux. Fedora and Ubuntu were tested in isolated sessions.

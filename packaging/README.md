@@ -4,25 +4,34 @@
 
 ## Packages for the 0.1.0 beta
 
-These x86-64 packages are planned for GitHub Releases, not yet published.
+Check [GitHub Releases](https://github.com/coxackie/tonewood/releases) for
+x86-64 packages. If your distribution isn’t listed, check the
+[requirements](../GUIDE.md#requirements) before building from source.
 
-| Distribution | Format |
-| --- | --- |
-| Arch Linux | `.pkg.tar.zst` |
-| Fedora 45 | `.rpm` |
-| Ubuntu 26.10 | `.deb` |
+| Distribution | Format | Install command |
+| --- | --- | --- |
+| Arch Linux | `.pkg.tar.zst` | `sudo pacman -U` |
+| Fedora 45 | `.rpm` | `sudo dnf install` |
+| Ubuntu 26.10 | `.deb` (amd64) | `sudo apt install` |
 
 - **Headless:** `tonewood` includes the engine, `tonewoodctl`, two private
   effects, a WirePlumber hook and an optional systemd user service.
 - **Desktop:** add `tonewood-gtk` from the same release and distribution for
   the GTK client and optional GNOME Shell extension. GNOME Shell is not required.
 
-On Arch Linux, source builds are also planned through the AUR:
-[tonewood](https://aur.archlinux.org/packages/tonewood) and
-[tonewood-gtk](https://aur.archlinux.org/packages/tonewood-gtk).
-For now, [build from source](../GUIDE.md#build-and-run-from-the-checkout).
-Installing Tonewood does not start processing, enable login startup or restart
-audio services.
+Download `SHA256SUMS` alongside the packages from the same release. In the
+download folder, run `sha256sum --check --ignore-missing SHA256SUMS` and
+confirm that each package you intend to install is listed as `OK`.
+If Tonewood is already installed, read [how to update safely](#updating-or-removing-tonewood) first.
+
+Use your distribution’s install command from the table, followed by each
+exact filename prefixed with `./`. For desktop use, pass both packages to
+the same command. Installing Tonewood does not start processing, enable
+login startup or restart audio services.
+
+You can also [build from source](../GUIDE.md#build-and-run-from-the-checkout).
+On Arch Linux, see the AUR packages for [`tonewood`](https://aur.archlinux.org/packages/tonewood)
+and [`tonewood-gtk`](https://aur.archlinux.org/packages/tonewood-gtk).
 
 ## First run
 

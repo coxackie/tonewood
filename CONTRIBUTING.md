@@ -92,9 +92,10 @@ Never change live routing or restart audio services to gather a report.
    The production archive omits tests and development docs; keep the full source
    revision available. Tagging, publishing a release and publishing to the AUR
    are separate maintainer decisions.
-6. Once published, verify both [AUR package pages](packaging/README.md)
-   against the release source and checksum. Link `tonewood` and `tonewood-gtk`
-   alongside the Arch binaries in the README, installation guide and release notes.
+6. After AUR publication, verify [`tonewood`](https://aur.archlinux.org/packages/tonewood)
+   and [`tonewood-gtk`](https://aur.archlinux.org/packages/tonewood-gtk) against
+   the release source and checksum. Check the links in the README, installation
+   guide and release notes.
 
 ## Release packages
 
@@ -104,7 +105,7 @@ it and run `sha256sum -c SHA256SUMS`.
 
 After approval, push a new tag matching `VERSION` exactly (e.g. `0.1.0`).
 The Native packages workflow rebuilds from the tag, checks clean installs in
-fresh containers and creates a **draft prerelease** with the source archive,
+fresh containers and creates a **draft release** with the source archive,
 six x86-64 packages and `SHA256SUMS`. Review those assets and complete the
 release notes before publishing manually. AUR submission is separate.
 A failed upload can leave a partial draft. Inspect it before retrying: the

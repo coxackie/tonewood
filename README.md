@@ -46,12 +46,13 @@ check the output or bypass effects without opening the window.
 
 ## Install
 
-The **0.1.0 public beta** is in preparation. We plan to offer
-[x86-64 binaries](packaging/README.md) on GitHub Releases and source builds on the AUR.
+Check [GitHub Releases](https://github.com/coxackie/tonewood/releases) for the
+**0.1.0 public beta**. Choose the [x86-64 packages](packaging/README.md)
+for your distribution or [build from source](#build-from-source).
 
 | Distribution | Installation options |
 | --- | --- |
-| Arch Linux | `.pkg.tar.zst` or build from the AUR: [tonewood](https://aur.archlinux.org/packages/tonewood) and [tonewood-gtk](https://aur.archlinux.org/packages/tonewood-gtk) |
+| Arch Linux | `.pkg.tar.zst` · AUR: [`tonewood`](https://aur.archlinux.org/packages/tonewood), [`tonewood-gtk`](https://aur.archlinux.org/packages/tonewood-gtk) |
 | Fedora 45 | `.rpm` |
 | Ubuntu 26.10 | `.deb` |
 
@@ -104,8 +105,8 @@ individual apps skip processing.
 ## Licence
 
 Copyright © 2026 Tonewood contributors. You may redistribute and modify Tonewood
-under the [GNU General Public License, version 3 only](LICENSE), as published by
-the Free Software Foundation. Tonewood comes without warranty.
+under the [GNU General Public License v3.0 (GPLv3)](LICENSE), version 3 only.
+Tonewood comes without warranty.
 
 This covers all original code, artwork and documentation. [Third-party material](THIRD_PARTY.md)
 retains its original terms, including the [MIT notice](gui/Geezer-LICENSE)

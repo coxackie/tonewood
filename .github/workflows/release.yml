@@ -153,7 +153,7 @@ jobs:
         with:
           name: native
           path: assets
-      - name: Create an unpublished prerelease
+      - name: Create a draft release
         working-directory: assets
         shell: bash
         env:
@@ -177,4 +177,4 @@ jobs:
             printf -- '- Ubuntu 26.10: %s, %s\n' *.deb
           } > ../notes.md
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --draft --prerelease --title "Tonewood $GITHUB_REF_NAME" --notes-file ../notes.md -- *
+            --draft --title "Tonewood $GITHUB_REF_NAME" --notes-file ../notes.md -- *
