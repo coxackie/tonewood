@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=@DISPLAY_NAME@
+GenericName=Audio Effects
+Comment=Adjust gain, equalization and convolution for PipeWire playback
+Exec=@GUI@
+Icon=@APP_ID@
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;GTK;
+Keywords=Audio;EQ;Equalizer;AutoEq;PipeWire;Convolution;
+StartupNotify=true

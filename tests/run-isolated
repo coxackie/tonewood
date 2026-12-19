@@ -1,0 +1,65 @@
+#!/bin/sh
+# Only the disposable namespace sees these sockets, service files and audio devices.
+set -eu
+suite=${1:?Specify a suite from tests/README.md}
+shift
+case "$suite" in
+    outputs|bass|autostart|handoff) limit=35 ;;
+    applications|gnome|gui) limit=75 ;;
+    upgrade|capacity|stereo|crossfeed|convolution|peak|host|controller) limit=130 ;;
+    dynamic|warmth|compression|eq|storage|profiles|transitions|chain) limit=180 ;;
+    follow|lifecycle|reliability) limit=360 ;;
+    supervision)
+        if [ "$#" = 0 ]; then
+            exec systemd-run --user --scope --collect -p Delegate=yes \
+                --description='Tonewood isolated supervision test' -- sh "$0" supervision --delegated
+        fi
+        [ "$#" = 1 ] && [ "$1" = --delegated ] || exit 2
+        shift
+        # The nested manager must never get the host cgroup root. Only share
+        # a new scope owned by this user with this launcher as its sole member.
+        IFS= read -r group < /proc/self/cgroup
+        printf '%s\n' "$group" | grep -Eq '^0::/([^/]+/)*run-p[0-9]+-i[0-9]+\.scope$' || exit 1
+        scope=/sys/fs/cgroup${group#0::}
+        [ "$(stat -c %u "$scope")" = "$(id -u)" ] || exit 1
+        { IFS= read -r pid && [ "$pid" = "$$" ] && ! IFS= read -r extra; } < "$scope/cgroup.procs" || exit 1
+        limit=90 ;;
+    *) echo "Unknown test: $suite" >&2; exit 2 ;;
+esac
+case "$suite" in
+    outputs|bass|autostart|handoff|gnome|upgrade|capacity|host|controller|storage|profiles|transitions|warmth|supervision)
+        [ "$#" = 0 ] || exit 2 ;;
+esac
+set -- -- /usr/bin/timeout -k 2 "$limit" sh /tests/inside "$suite" "$@"
+case "$suite" in
+    applications)
+        # Use only the staged hook and verify the missing-policy case first.
+        for file in /usr/share/wireplumber/wireplumber.conf.d/90-tonewood.conf /usr/share/wireplumber/scripts/tonewood-exclusions.lua; do
+            if [ -f "$file" ]; then set -- --ro-bind /dev/null "$file" "$@"; fi
+        done
+        set -- --ro-bind gui /gui --ro-bind-try /etc/fonts /fonts "$@" ;;
+    gnome)
+        set -- --ro-bind gnome /gnome --ro-bind /etc/fonts /fonts \
+            --setenv GSETTINGS_BACKEND keyfile --setenv XDG_DATA_HOME /tmp/share \
+            --setenv LIBGL_ALWAYS_SOFTWARE 1 --setenv LP_NUM_THREADS 2 "$@" ;;
+    gui)
+        set -- --ro-bind gui /gui --ro-bind /etc/fonts /etc/fonts --setenv GDK_BACKEND broadway \
+            --setenv BROADWAY_DISPLAY :7 --setenv GTK_A11Y test --setenv GSETTINGS_BACKEND memory \
+            --setenv GSK_RENDERER cairo --setenv GTK_IM_MODULE simple "$@" ;;
+    supervision)
+        set -- --bind "$scope" /sys/fs/cgroup --dir /etc --dir /run/systemd/system \
+            --setenv USER test --setenv LANG C.UTF-8 \
+            --setenv DBUS_SESSION_BUS_ADDRESS unix:path=/run/phase1/bus \
+            --setenv DBUS_SYSTEM_BUS_ADDRESS unix:path=/run/phase1/bus \
+            --setenv SYSTEMD_UNIT_PATH /tmp/.config/systemd/user:/run/phase1/systemd/user:/tmp/.local/lib/systemd/user \
+            --setenv SYSTEMD_GENERATOR_PATH /tmp/none --setenv SYSTEMD_ENVIRONMENT_GENERATOR_PATH /tmp/none "$@" ;;
+esac
+exec bwrap --unshare-all --die-with-parent --new-session --clearenv \
+    --ro-bind /usr /usr --ro-bind tests /tests --ro-bind src /src --ro-bind Makefile /Makefile \
+    --ro-bind data /data --ro-bind CONTROL.md /CONTROL.md \
+    --ro-bind LICENSE /LICENSE --ro-bind THIRD_PARTY.md /THIRD_PARTY.md \
+    --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 \
+    --dev /dev --proc /proc --tmpfs /tmp --chdir /tmp \
+    --perms 0700 --dir /run/phase1 --setenv PATH /usr/bin \
+    --setenv HOME /tmp --setenv XDG_RUNTIME_DIR /run/phase1 \
+    --setenv PIPEWIRE_RUNTIME_DIR /run/phase1 --setenv PIPEWIRE_REMOTE phase1 "$@"

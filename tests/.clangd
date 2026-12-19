@@ -1,0 +1,5 @@
+If:
+  PathMatch: gui\.c
+CompileFlags:
+  CompilationDatabase: ../gui
+  Remove: [-DDISPLAY_NAME=*, -DAPP_ID=*]

@@ -1,0 +1,24 @@
+.accent-swatch {
+  min-width: 14px;
+  min-height: 14px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background-color: var(--accent-bg-color);
+}
+.accent-swatch.blue   { background-color: var(--accent-blue); }
+.accent-swatch.teal   { background-color: var(--accent-teal); }
+.accent-swatch.green  { background-color: var(--accent-green); }
+.accent-swatch.yellow { background-color: var(--accent-yellow); }
+.accent-swatch.orange { background-color: var(--accent-orange); }
+.accent-swatch.red    { background-color: var(--accent-red); }
+.accent-swatch.pink   { background-color: var(--accent-pink); }
+.accent-swatch.purple { background-color: var(--accent-purple); }
+.accent-swatch.slate  { background-color: var(--accent-slate); }
+
+@keyframes refresh-applications {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+button.refreshing > image {
+  animation: refresh-applications 500ms linear infinite;
+}

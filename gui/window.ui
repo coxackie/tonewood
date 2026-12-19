@@ -1,0 +1,660 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <menu id="menu">
+    <section>
+      <item>
+        <attribute name="label">_Refresh</attribute>
+        <attribute name="action">app.refresh</attribute>
+      </item>
+    </section>
+    <section>
+      <item>
+        <attribute name="label">_Verify Controls</attribute>
+        <attribute name="action">app.verify</attribute>
+      </item>
+      <item>
+        <attribute name="label">Reapply _Effects…</attribute>
+        <attribute name="action">app.restore</attribute>
+      </item>
+    </section>
+    <section id="app-menu">
+      <item>
+        <attribute name="label">_Preferences</attribute>
+        <attribute name="action">app.preferences</attribute>
+      </item>
+      <item>
+        <attribute name="label">_Keyboard Shortcuts</attribute>
+        <attribute name="action">app.shortcuts</attribute>
+      </item>
+    </section>
+  </menu>
+  <menu id="preset-menu">
+    <item>
+      <attribute name="label">Save _As…</attribute>
+      <attribute name="action">app.save-as</attribute>
+    </item>
+    <item>
+      <attribute name="label">_Rename…</attribute>
+      <attribute name="action">app.rename</attribute>
+    </item>
+    <item>
+      <attribute name="label">_Delete…</attribute>
+      <attribute name="action">app.delete</attribute>
+    </item>
+  </menu>
+  <object class="AdwPreferencesGroup" id="tone">
+    <child>
+      <object class="AdwPreferencesRow" id="bass-row">
+        <property name="activatable">False</property>
+        <property name="tooltip-text">Follows the dominant bass frequency and boosts it by up to the selected amount. Lower Input Gain to leave headroom.</property>
+        <property name="child">
+          <object class="AdwWrapBox">
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">8</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">6</property>
+            <child>
+              <object class="GtkBox" id="bass-title">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <property name="spacing">3</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Dynamic Bass</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Maximum Boost</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="dim-label"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="bass-controls">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkScale" id="boost">
+                    <property name="hexpand">True</property>
+                    <property name="width-request">150</property>
+                    <property name="digits">0</property>
+                    <property name="draw-value">True</property>
+                    <property name="value-pos">right</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="bass">
+                    <property name="margin-end">22</property>
+                    <property name="valign">center</property>
+                    <property name="halign">end</property>
+                    <property name="tooltip-text">Enable Dynamic Bass</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="equalizer">
+        <property name="title">Equaliser</property>
+        <property name="activatable">True</property>
+        <child type="suffix">
+          <object class="GtkButton" id="import-eq">
+            <property name="action-name">app.autoeq</property>
+            <property name="icon-name">document-open-symbolic</property>
+            <property name="tooltip-text">Import Equaliser Profile</property>
+            <accessibility>
+              <property name="label">Import Equaliser Profile</property>
+            </accessibility>
+            <property name="has-frame">False</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkBox" id="graphic-toggle">
+            <property name="orientation">vertical</property>
+            <property name="valign">center</property>
+            <property name="spacing">3</property>
+            <child>
+              <object class="GtkLabel">
+                <property name="label">10-Band</property>
+                <property name="mnemonic-widget">graphic</property>
+                <style><class name="caption"/></style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSwitch" id="graphic">
+                <property name="halign">center</property>
+                <property name="tooltip-text">Enable 10-Band Graphic Equaliser</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkBox" id="eq-toggle">
+            <property name="orientation">vertical</property>
+            <property name="valign">center</property>
+            <property name="spacing">3</property>
+            <child>
+              <object class="GtkLabel">
+                <property name="label">Parametric</property>
+                <property name="mnemonic-widget">eq</property>
+                <style><class name="caption"/></style>
+              </object>
+            </child>
+            <child>
+              <object class="GtkSwitch" id="eq">
+                <property name="halign">center</property>
+                <property name="tooltip-text">Enable Parametric Equaliser</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkImage">
+            <property name="icon-name">go-next-symbolic</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="convolution">
+        <property name="title">Convolver</property>
+        <property name="activatable">True</property>
+        <property name="use-markup">False</property>
+        <property name="subtitle-lines">2</property>
+        <child type="suffix">
+          <object class="GtkButton" id="import-ir">
+            <property name="action-name">app.ir</property>
+            <property name="icon-name">document-open-symbolic</property>
+            <property name="tooltip-text">Open Impulse Response</property>
+            <accessibility>
+              <property name="label">Open Impulse Response</property>
+            </accessibility>
+            <property name="has-frame">False</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkSwitch" id="ir">
+            <property name="valign">center</property>
+            <property name="tooltip-text">Enable Convolver</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkImage" id="mix-arrow">
+            <property name="icon-name">go-down-symbolic</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="mix-row">
+        <property name="activatable">False</property>
+        <property name="visible">False</property>
+        <property name="tooltip-text">Blend the original sound (0%) with the impulse response (100%). Some sounds can cancel at intermediate settings.</property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="warmth-row">
+        <property name="activatable">False</property>
+        <property name="tooltip-text">Adds harmonics to voices and instruments, especially on louder notes. Higher intensity can cause distortion. Lower Input Gain to leave headroom.</property>
+        <property name="child">
+          <object class="AdwWrapBox">
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">8</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">6</property>
+            <child>
+              <object class="GtkBox" id="warmth-title">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <property name="spacing">3</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Harmonic Warmth</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Intensity</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="dim-label"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkScale" id="drive">
+                    <property name="hexpand">True</property>
+                    <property name="width-request">150</property>
+                    <property name="digits">0</property>
+                    <property name="draw-value">True</property>
+                    <property name="value-pos">right</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="warmth">
+                    <property name="margin-end">22</property>
+                    <property name="valign">center</property>
+                    <property name="halign">end</property>
+                    <property name="tooltip-text">Enable Harmonic Warmth</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+  </object>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="warmth-title"/>
+      <widget name="bass-title"/>
+    </widgets>
+  </object>
+  <object class="AdwPreferencesGroup" id="spatial">
+    <child>
+      <object class="AdwActionRow" id="crossfeed-row">
+        <property name="title">Crossfeed</property>
+        <property name="subtitle">Let each ear hear a little of the other channel on headphones.</property>
+        <child type="suffix">
+          <object class="GtkDropDown" id="crossfeed-profile">
+            <property name="valign">center</property>
+            <property name="tooltip-text">Strong: BS2B Default (700 Hz, 4.5 dB)
+Medium: Chu Moy (700 Hz, 6 dB)
+Subtle: Jan Meier (650 Hz, 9.5 dB)
+
+Selecting a profile enables Crossfeed.</property>
+            <accessibility>
+              <property name="label">Crossfeed Profile</property>
+            </accessibility>
+            <property name="model">
+              <object class="GtkStringList">
+                <items>
+                  <item>Strong</item>
+                  <item>Medium</item>
+                  <item>Subtle</item>
+                </items>
+              </object>
+            </property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkSwitch" id="crossfeed">
+            <property name="valign">center</property>
+            <property name="tooltip-text">Enable Crossfeed</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwActionRow" id="stereo-tools">
+        <property name="title">Stereo Tools</property>
+        <property name="activatable-widget">advanced</property>
+        <child type="suffix">
+          <object class="GtkButton" id="reset-stereo">
+            <property name="icon-name">edit-undo-symbolic</property>
+            <property name="tooltip-text">Reset Stereo Tools to Neutral</property>
+            <accessibility>
+              <property name="label">Reset Stereo Tools to Neutral</property>
+            </accessibility>
+            <property name="has-frame">False</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkButton" id="advanced">
+            <property name="label">Advanced…</property>
+            <property name="tooltip-text">Swap channels, adjust delay or invert polarity</property>
+            <property name="valign">center</property>
+          </object>
+        </child>
+        <child type="suffix">
+          <object class="GtkSwitch" id="stereo">
+            <property name="valign">center</property>
+            <property name="tooltip-text">Enable Stereo Tools</property>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="stereo-sliders">
+        <property name="activatable">False</property>
+        <property name="sensitive" bind-source="stereo-tools" bind-property="sensitive" bind-flags="sync-create"/>
+      </object>
+    </child>
+  </object>
+  <object class="AdwPreferencesGroup" id="levels">
+    <child>
+      <object class="AdwPreferencesRow" id="compression-row">
+        <property name="activatable">False</property>
+        <property name="tooltip-text">Move right for stronger compression. A lower threshold turns down loud passages more while leaving quiet ones alone. No makeup gain or peak limit.</property>
+        <property name="child">
+          <object class="AdwWrapBox">
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">8</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">6</property>
+            <child>
+              <object class="GtkBox" id="compression-title">
+                <property name="orientation">vertical</property>
+                <property name="valign">center</property>
+                <property name="spacing">3</property>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Dynamic Compression</property>
+                    <property name="xalign">0</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="label">Threshold</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="caption"/>
+                      <class name="dim-label"/>
+                    </style>
+                  </object>
+                </child>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox" id="compression-controls">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkScale" id="strength">
+                    <property name="hexpand">True</property>
+                    <property name="width-request">160</property>
+                    <property name="digits">0</property>
+                    <property name="draw-value">True</property>
+                    <property name="value-pos">right</property>
+                    <property name="inverted">True</property>
+                    <property name="has-origin">False</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="compression">
+                    <property name="valign">center</property>
+                    <property name="halign">end</property>
+                    <property name="tooltip-text">Enable Dynamic Compression</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="gain">
+        <property name="activatable">False</property>
+        <property name="tooltip-text">Lower the level before Harmonic Warmth, Dynamic Bass and EQ to leave room for boosts.</property>
+        <property name="child">
+          <object class="AdwWrapBox">
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">8</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">6</property>
+            <child>
+              <object class="GtkLabel" id="gain-title">
+                <property name="xalign">0</property>
+                <property name="label">Input Gain (dB)</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkScale" id="level">
+                    <property name="hexpand">True</property>
+                    <property name="width-request">68</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSpinButton" id="db">
+                    <property name="valign">center</property>
+                    <property name="width-chars">4</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="trim">
+                    <property name="valign">center</property>
+                    <property name="halign">end</property>
+                    <property name="tooltip-text">Enable Input Gain</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesRow" id="limiter-row">
+        <property name="activatable">False</property>
+        <property name="tooltip-text">Reduces sample peaks above the ceiling on both channels. If the sound feels compressed, lower Input Gain. This is not a true-peak limiter.</property>
+        <property name="child">
+          <object class="AdwWrapBox">
+            <property name="margin-start">12</property>
+            <property name="margin-end">12</property>
+            <property name="margin-top">8</property>
+            <property name="margin-bottom">8</property>
+            <property name="child-spacing">12</property>
+            <property name="line-spacing">6</property>
+            <child>
+              <object class="GtkLabel" id="limiter-title">
+                <property name="xalign">0</property>
+                <property name="label">Output Limiter</property>
+              </object>
+            </child>
+            <child>
+              <object class="GtkBox">
+                <property name="spacing">6</property>
+                <child>
+                  <object class="GtkScale" id="ceiling">
+                    <property name="hexpand">True</property>
+                    <property name="width-request">160</property>
+                    <property name="digits">1</property>
+                    <property name="value-pos">right</property>
+                  </object>
+                </child>
+                <child>
+                  <object class="GtkLabel"><property name="label">dBFS</property></object>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="limiter">
+                    <property name="valign">center</property>
+                    <property name="halign">end</property>
+                    <property name="tooltip-text">Enable Output Limiter</property>
+                  </object>
+                </child>
+              </object>
+            </child>
+          </object>
+        </property>
+      </object>
+    </child>
+  </object>
+  <object class="GtkSizeGroup">
+    <widgets>
+      <widget name="compression-title"/>
+      <widget name="gain-title"/>
+      <widget name="limiter-title"/>
+    </widgets>
+  </object>
+  <object class="AdwApplicationWindow" id="window">
+    <property name="default-width">560</property>
+    <property name="default-height">672</property>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar">
+            <child type="start">
+              <object class="GtkToggleButton" id="bypass">
+                <property name="label">Bypass</property>
+                <property name="has-frame">False</property>
+                <accessibility>
+                  <property name="label">Bypass All Effects</property>
+                </accessibility>
+              </object>
+            </child>
+            <child type="start">
+              <object class="AdwSpinner" id="spinner"/>
+            </child>
+            <child type="end">
+              <object class="GtkMenuButton">
+                <property name="icon-name">open-menu-symbolic</property>
+                <property name="tooltip-text">Main Menu</property>
+                <property name="primary">True</property>
+                <property name="menu-model">menu</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child type="top">
+          <object class="AdwBanner" id="recovery"/>
+        </child>
+        <property name="content">
+          <object class="AdwToastOverlay" id="overlay">
+            <property name="child">
+              <object class="AdwPreferencesPage" id="page">
+                <child>
+                  <object class="AdwPreferencesGroup">
+                    <child>
+                      <object class="AdwSwitchRow" id="route">
+                        <property name="title">System Output</property>
+                        <property name="subtitle">Reading audio settings…</property>
+                        <property name="use-markup">False</property>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwPreferencesGroup" id="presets">
+                    <property name="title">Preset</property>
+                    <property name="header-suffix">
+                      <object class="GtkLabel" id="load-hint">
+                        <property name="label">Pause or bypass to load</property>
+                        <property name="visible">False</property>
+                        <style>
+                          <class name="caption"/>
+                          <class name="dim-label"/>
+                        </style>
+                      </object>
+                    </property>
+                    <child>
+                      <object class="GtkBox">
+                        <property name="spacing">12</property>
+                        <child>
+                          <object class="GtkMenuButton" id="load">
+                            <property name="hexpand">True</property>
+                            <property name="tooltip-text">Load Preset</property>
+                            <property name="child">
+                              <object class="GtkBox">
+                                <property name="spacing">6</property>
+                                <child>
+                                  <object class="GtkLabel" id="preset-name">
+                                    <property name="hexpand">True</property>
+                                    <property name="xalign">0</property>
+                                    <property name="ellipsize">middle</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">pan-down-symbolic</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </property>
+                          </object>
+                        </child>
+                        <child>
+                          <object class="AdwSplitButton" id="save">
+                            <property name="label">Save</property>
+                            <property name="tooltip-text">Save the current effects to the selected preset, or name a new one.</property>
+                            <property name="menu-model">preset-menu</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+                <child>
+                  <object class="AdwPreferencesGroup">
+                    <child>
+                      <object class="AdwInlineViewSwitcher" id="switcher">
+                        <property name="stack">pages</property>
+                        <property name="homogeneous">True</property>
+                        <property name="display-mode">labels</property>
+                        <property name="tooltip-text">Numbers show how many effects are enabled on each page. Bypass hides the counts.</property>
+                        <accessibility>
+                          <property name="label">Effect categories</property>
+                        </accessibility>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="AdwPreferencesGroup" id="effects">
+                        <property name="margin-top">12</property>
+                        <child>
+                          <object class="AdwViewStack" id="pages">
+                            <property name="vhomogeneous">False</property>
+                            <child>
+                              <object class="AdwViewStackPage" id="tone-page">
+                                <property name="name">tone</property>
+                                <property name="title">Tone</property>
+                                <property name="child">tone</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwViewStackPage" id="spatial-page">
+                                <property name="name">spatial</property>
+                                <property name="title">Spatial</property>
+                                <property name="child">spatial</property>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwViewStackPage" id="levels-page">
+                                <property name="name">levels</property>
+                                <property name="title">Levels</property>
+                                <property name="child">levels</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                  </object>
+                </child>
+              </object>
+            </property>
+          </object>
+        </property>
+      </object>
+    </property>
+  </object>
+</interface>

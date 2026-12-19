@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="AdwPreferencesDialog" id="preferences">
+    <property name="title">Preferences</property>
+    <property name="content-width">420</property>
+    <property name="content-height">380</property>
+    <property name="search-enabled">False</property>
+    <child>
+      <object class="AdwPreferencesPage">
+        <property name="title">General</property>
+        <property name="icon-name">preferences-system-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title">Appearance</property>
+            <child>
+              <object class="AdwComboRow" id="color-style">
+                <property name="title">Color style</property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwComboRow" id="accent-color">
+                <property name="title">Accent color</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title">Startup</property>
+            <child>
+              <object class="AdwSwitchRow" id="autostart">
+                <property name="title">Start at Login</property>
+                <property name="sensitive">False</property>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+    <child>
+      <object class="AdwPreferencesPage" id="applications">
+        <property name="name">applications</property>
+        <property name="title">Applications</property>
+        <property name="icon-name">view-app-grid-symbolic</property>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title">Exclusions</property>
+            <property name="description">Excluded apps skip processing on all outputs and may sound louder.</property>
+            <property name="header-suffix">
+              <object class="GtkButton" id="refresh-applications">
+                <property name="icon-name">view-refresh-symbolic</property>
+                <property name="valign">start</property>
+                <property name="tooltip-text">Refresh application list</property>
+                <accessibility>
+                  <property name="label">Refresh application list</property>
+                </accessibility>
+                <property name="sensitive" bind-source="application-list" bind-property="sensitive" bind-flags="sync-create"/>
+                <style><class name="flat"/></style>
+              </object>
+            </property>
+            <child>
+              <object class="GtkListBox" id="application-list">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+              </object>
+            </child>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

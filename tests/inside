@@ -1,0 +1,13 @@
+#!/bin/sh
+# Called inside Bubblewrap only. All build and staging paths are private.
+set -eu
+[ "$PWD" = /tmp ] && [ "$(cat /proc/1/comm)" = bwrap ] || exit 2
+ln -s /src /Makefile /CONTROL.md /LICENSE /THIRD_PARTY.md /data .
+if [ -d /gui ]; then ln -s /gui .; fi
+if [ -d /gnome ]; then ln -s /gnome .; fi
+suite=$1
+shift
+extra=
+if [ "$suite" = applications ] && [ "${1-}" = --gui ]; then extra=build/applications-test; fi
+make -s -j2 -f /tests/native.mk "build/check-$suite" $extra
+exec "./build/check-$suite" "$@"

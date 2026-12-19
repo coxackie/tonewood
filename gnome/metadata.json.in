@@ -1,0 +1,9 @@
+{
+    "uuid": "@UUID@",
+    "name": "@DISPLAY_NAME@",
+    "description": "Control @DISPLAY_NAME@ from the top bar. Middle-click to bypass or restore effects, including gain and limiting. Volume may rise.",
+    "shell-version": ["51"],
+    "version": 1,
+    "libdir": "@LIBDIR@",
+    "desktop-id": "@APP_ID@.desktop"
+}

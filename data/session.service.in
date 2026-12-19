@@ -1,0 +1,16 @@
+[Unit]
+Description=@DISPLAY_NAME@ Audio Processing
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.socket pipewire.service wireplumber.service
+StartLimitBurst=60
+JobTimeoutSec=9s
+
+[Service]
+Type=notify
+ExecStart="@CONTROLLER@" --service-follow
+Restart=no
+TimeoutStartSec=8s
+TimeoutStopSec=5s
+
+[Install]
+WantedBy=graphical-session.target

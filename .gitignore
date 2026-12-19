@@ -1,0 +1,9 @@
+/build/
+/.archive/
+/.private/
+/compile_flags.txt
+/gui/compile_flags.txt
+/packaging/**/pkg/
+/packaging/**/src/
+/packaging/**/*.pkg.tar.*
+/packaging/arch/local/
