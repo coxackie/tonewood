@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	dh_auto_build -- gui
+
+# The production archive omits the isolated test suites.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	$(MAKE) PREFIX=/usr DESTDIR="$(CURDIR)/debian/tonewood" install
+	$(MAKE) PREFIX=/usr DESTDIR="$(CURDIR)/debian/tonewood-gtk" install-gui install-gnome
+
+# Ship the unit without generating maintainer scripts that manage it.
+override_dh_installsystemduser:
+
+override_dh_compress:
+	dh_compress -XCONTROL.md
+
+# Without a separate debug package, dwz would leave a debug file in the engine.
+override_dh_dwz:
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym

@@ -75,16 +75,15 @@ Never change live routing or restart audio services to gather a report.
 ## Release checklist
 
 1. Update the release version in the [Makefile](Makefile), user-facing status
-   and [changelog](CHANGELOG.md). Check package versions against the release.
+   and [changelog](CHANGELOG.md). Reset `PKGREL` to `1` for each new `VERSION`.
    Review `ENGINE_PROTOCOL` independently. Verify URLs, licence notices and
    the files included in the public source.
 2. Build headless and optional clients from a clean checkout with no private
    files. Run the [release checks](docs/VALIDATION.md#release-checks). Record
    exact results, exceptions and known limitations for that candidate.
-3. Run `make dist` to create `build/tonewood-<version>.tar.gz` (override
-   `DIST_DIR` to change the output directory). Rebuild from the extracted
-   archive and compare SHA-256 checksums. Pin the verified checksum in the
-   release recipe. Build both packages in isolation and inspect their contents.
+3. Run `make package-inputs` to generate the [archive and native recipes](#building-packages).
+   Run `make dist` from the extracted archive and compare SHA-256 checksums.
+   Build both packages in isolation and inspect their contents.
 4. List the [release targets](#release-packages) in the GitHub release notes.
    For each distribution, give the tested version, architecture, package format
    and exact asset names. Explain that headless users need only `tonewood` and
@@ -99,10 +98,17 @@ Never change live routing or restart audio services to gather a report.
 
 ## Release packages
 
-Starting with the [0.1.0 public beta](CHANGELOG.md), **every GitHub Release**
-should use GitHub Actions to build and attach six native x86-64 packages from
-the same tagged revision. This is the release plan, not an existing download
-service.
+Use **Actions → Native packages → Run workflow** to rehearse a build without
+creating a release. Download the `native` artifact within seven days, extract
+it and run `sha256sum -c SHA256SUMS`.
+
+After approval, push a new tag matching `VERSION` exactly (e.g. `0.1.0`).
+The Native packages workflow rebuilds from the tag, checks clean installs in
+fresh containers and creates a **draft prerelease** with the source archive,
+six x86-64 packages and `SHA256SUMS`. Review those assets and complete the
+release notes before publishing manually. AUR submission is separate.
+A failed upload can leave a partial draft. Inspect it before retrying: the
+workflow refuses to replace an existing draft or release.
 
 | Build environment | Format | Packages |
 | --- | --- | --- |
@@ -117,3 +123,29 @@ that exact engine version. Run the [isolated checks](docs/VALIDATION.md#release-
 from the full checkout. Review the complete set of packages, source archive
 and SHA-256 checksums before publication. Recheck target versions as each
 distribution reaches end of support.
+
+### Building packages
+
+In a clean, full checkout run `make package-inputs`. This runs `make dist` and
+renders the public recipes under `build/packaging/`. `VERSION` and `PKGREL` come
+from the Makefile. The changelog date uses `SOURCE_DATE_EPOCH` or the latest
+commit time. The release tag must match `VERSION` exactly, e.g. `0.1.0`.
+Attach the exact `tonewood-0.1.0.tar.gz` from `make dist`, not GitHub’s automatic
+source download.
+
+Give each isolated builder a fresh copy of the archive and generated directory.
+From that copy of `build/`, run `sha256sum -c packaging/source.sha256` first.
+Use stock distribution compiler flags, never `-march=native` for release binaries.
+Install the recipe’s build dependencies in the disposable builder only.
+
+- **Arch Linux:** place the archive beside `packaging/arch/PKGBUILD`. Run
+  `makepkg -C` there as an unprivileged user in a clean chroot. Before a separate
+  AUR submission, verify the published download without a local archive and
+  generate `.SRCINFO` with `makepkg --printsrcinfo`.
+- **Fedora 45:** run `rpmbuild -bb --define "_sourcedir $PWD" packaging/fedora/tonewood.spec`.
+- **Ubuntu 26.10:** extract the archive, copy `packaging/debian/` to
+  `tonewood-0.1.0/debian/` and run `dpkg-buildpackage -b -us -uc -j2` inside
+  `tonewood-0.1.0/`.
+
+Keep generated files out of Git. Never start, enable or restart audio services
+from package scripts. Use the full checkout, not the production archive, for tests.

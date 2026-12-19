@@ -1,0 +1,12 @@
+Source: https://github.com/coxackie/tonewood
+Copyright: 2026 Tonewood contributors
+
+Tonewood is licensed under the GNU General Public License, version 3 only
+(GPL-3.0-only). See /usr/share/common-licenses/GPL-3 for the full text.
+
+See /usr/share/licenses/tonewood/THIRD_PARTY.md for the PipeWire/SPA and
+libbs2b notices and MIT licence terms.
+
+The GTK controls adapted from Geezer are copyright 2026 Geezer contributors.
+The tonewood-gtk package includes their original MIT notice and terms in
+/usr/share/licenses/tonewood-gtk/Geezer-LICENSE.

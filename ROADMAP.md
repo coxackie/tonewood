@@ -25,9 +25,9 @@ for decisions that future changes must preserve.
 
 ## Priorities
 
-Automate [native package builds](CONTRIBUTING.md#release-packages) for Arch
-Linux, Fedora 45 and Ubuntu 26.10 starting with the [0.1.0 public beta](CHANGELOG.md).
-The workflow should run for every GitHub Release. It is not yet in place.
+Rehearse the [native package workflow](CONTRIBUTING.md#release-packages) on
+GitHub Actions before tagging the [0.1.0 public beta](CHANGELOG.md). Review
+the six packages and checksums in the draft before publishing.
 
 1. Reproduce the interrupted switch with the [strict two-output capture](tests/README.md#lifecycle-stress).
    Keep both channels under test. Prefer a small native fix. Reject any change

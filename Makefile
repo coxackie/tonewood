@@ -53,6 +53,26 @@ dist:
 	mv $(DIST_ARCHIVE).tmp $(DIST_ARCHIVE)
 	sha256sum $(DIST_ARCHIVE)
 
+# Render the three native recipes against the same release asset, not a GitHub snapshot.
+PKGREL := 1
+.PHONY: package-inputs
+package-inputs: dist
+	@set -eu; export LC_ALL=C; \
+	out="$(BUILD)/packaging"; \
+	epoch=$${SOURCE_DATE_EPOCH:-$$(git --no-pager log -1 --format=%ct)}; \
+	rpm_date=$$(date -u -d "@$$epoch" '+%a %b %d %Y'); \
+	deb_date=$$(date -u -d "@$$epoch" -R); \
+	hash=$$(sha256sum < "$(DIST_ARCHIVE)"); hash=$${hash%% *}; \
+	mkdir -p "$$out/arch" "$$out/fedora" "$$out/debian"; \
+	printf '%s  %s\n' "$$hash" '$(notdir $(DIST_ARCHIVE))' > "$$out/source.sha256"; \
+	render() { sed -e 's/@VERSION@/$(VERSION)/g' -e 's/@PKGREL@/$(PKGREL)/g' \
+	  -e "s/@SHA256@/$$hash/g" -e "s/@RPM_DATE@/$$rpm_date/g" -e "s/@DEB_DATE@/$$deb_date/g" "$$1" > "$$2"; }; \
+	render packaging/arch/PKGBUILD.in "$$out/arch/PKGBUILD"; \
+	render packaging/fedora/tonewood.spec.in "$$out/fedora/tonewood.spec"; \
+	render packaging/debian/changelog.in "$$out/debian/changelog"; \
+	install -m644 packaging/debian/control packaging/debian/copyright packaging/debian/tonewood-gtk.links "$$out/debian/"; \
+	install -m755 packaging/debian/rules "$$out/debian/"
+
 $(BUILD):
 	mkdir -p $@
 

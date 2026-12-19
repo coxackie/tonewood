@@ -1,0 +1,5 @@
+tonewood (@VERSION@-@PKGREL@) stonking; urgency=medium
+
+  * Package the Tonewood engine and desktop clients for Ubuntu 26.10.
+
+ -- coxackie <22049642+coxackie@users.noreply.github.com>  @DEB_DATE@

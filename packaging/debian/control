@@ -1,0 +1,48 @@
+Source: tonewood
+Section: sound
+Priority: optional
+Maintainer: coxackie <22049642+coxackie@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               ladspa-sdk,
+               libadwaita-1-dev (>= 1.7),
+               libcairo2-dev,
+               libgio-2.0-dev (>= 2.80),
+               libgio-2.0-dev-bin,
+               libgtk-4-dev (>= 4.18),
+               libpango1.0-dev,
+               libpipewire-0.3-dev (>= 1.6.8),
+               libsndfile1-dev,
+               libspa-0.2-dev (>= 1.6.8),
+               pkgconf
+Standards-Version: 4.7.3
+Rules-Requires-Root: no
+Homepage: https://github.com/coxackie/tonewood
+
+Package: tonewood
+Architecture: amd64
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         libpipewire-0.3-0t64 (>= 1.6.8),
+         libpipewire-0.3-modules (>= 1.6.8),
+         libspa-0.2-modules (>= 1.6.8),
+         libwireplumber-0.5-0 (>= 0.5.17),
+         pipewire (>= 1.6.8),
+         wireplumber (>= 0.5.17)
+Description: headless stereo effects engine and controller for PipeWire
+ Tonewood applies effects to playback and recalls settings for each output.
+ This package includes tonewoodctl, the private effects plugins, a WirePlumber
+ hook for application exclusions and an opt-in systemd user service.
+
+Package: tonewood-gtk
+Architecture: amd64
+Depends: ${misc:Depends},
+         ${shlibs:Depends},
+         tonewood (= ${binary:Version}),
+         hicolor-icon-theme,
+         libadwaita-1-0 (>= 1.7),
+         libglib2.0-0t64 (>= 2.80),
+         libgtk-4-1 (>= 4.18)
+Description: GTK client and optional GNOME Shell controls for Tonewood
+ Adjust effects, manage presets and check the active output without keeping
+ a window open during playback. The included top-bar extension is optional
+ and supports GNOME Shell 51.

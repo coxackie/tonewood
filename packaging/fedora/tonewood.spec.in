@@ -1,0 +1,94 @@
+Name:           tonewood
+Version:        @VERSION@
+Release:        @PKGREL@%{?dist}
+Summary:        Headless PipeWire audio effects engine and controller
+
+License:        GPL-3.0-only AND MIT
+URL:            https://github.com/coxackie/tonewood
+Source0:        https://github.com/coxackie/tonewood/releases/download/%{version}/%{name}-%{version}.tar.gz
+ExclusiveArch:  x86_64
+
+# The engine, controller, private effects and GTK client locate each other as siblings.
+%global engine_dir %{_prefix}/lib/%{name}
+%global __provides_exclude_from ^%{engine_dir}/.*[.]so$
+
+BuildRequires:  gcc
+BuildRequires:  make >= 4.2
+BuildRequires:  pkgconf-pkg-config
+BuildRequires:  systemd-rpm-macros
+BuildRequires:  ladspa-devel
+BuildRequires:  pkgconfig(libpipewire-0.3) >= 1.6.8
+BuildRequires:  pkgconfig(libspa-0.2)
+BuildRequires:  pkgconfig(sndfile)
+BuildRequires:  desktop-file-utils
+BuildRequires:  %{_bindir}/glib-compile-resources
+BuildRequires:  pkgconfig(gtk4) >= 4.18
+BuildRequires:  pkgconfig(libadwaita-1) >= 1.7
+BuildRequires:  pkgconfig(glib-2.0) >= 2.80
+BuildRequires:  pkgconfig(gio-2.0)
+BuildRequires:  pkgconfig(gobject-2.0)
+BuildRequires:  pkgconfig(cairo)
+BuildRequires:  pkgconfig(pango)
+BuildRequires:  pkgconfig(pangocairo)
+
+Requires:       pipewire%{?_isa} >= 1.6.8
+Requires:       pipewire-libs%{?_isa} >= 1.6.8
+Requires:       wireplumber%{?_isa} >= 0.5.17
+
+%description
+Tonewood applies stereo effects to PipeWire playback and remembers settings
+for each output. Control it with tonewoodctl without a display or GTK.
+The systemd user service is optional and disabled by default.
+
+%package gtk
+Summary:        GTK client and optional GNOME Shell extension for Tonewood
+Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       gtk4%{?_isa} >= 4.18
+Requires:       libadwaita%{?_isa} >= 1.7
+Requires:       glib2%{?_isa} >= 2.80
+
+%description gtk
+Adjust Tonewood effects and manage presets with GTK. The included GNOME
+Shell 51 extension adds optional playback processing controls to the top bar.
+
+%prep
+%autosetup
+
+%build
+%make_build gui
+
+%install
+%make_install PREFIX=%{_prefix} install-gui install-gnome
+desktop-file-validate %{buildroot}%{_datadir}/applications/local.Tonewood.desktop
+
+%files
+%dir %{_licensedir}/%{name}
+%license %{_licensedir}/%{name}/LICENSE
+%license %{_licensedir}/%{name}/THIRD_PARTY.md
+%doc %{_docdir}/%{name}
+%dir %{engine_dir}
+%{engine_dir}/tonewood
+%{engine_dir}/tonewoodctl
+%{engine_dir}/sample-limiter.so
+%{engine_dir}/dynamic-bass.so
+%{_bindir}/tonewoodctl
+%{_userunitdir}/tonewood.service
+%{_datadir}/wireplumber/scripts/tonewood-exclusions.lua
+%{_datadir}/wireplumber/wireplumber.conf.d/90-tonewood.conf
+
+%files gtk
+%dir %{_licensedir}/%{name}-gtk
+%license %{_licensedir}/%{name}-gtk/LICENSE
+%license %{_licensedir}/%{name}-gtk/Geezer-LICENSE
+%{engine_dir}/tonewood-gtk
+%{_bindir}/tonewood-gtk
+%{_datadir}/applications/local.Tonewood.desktop
+%{_datadir}/icons/hicolor/scalable/apps/local.Tonewood.svg
+%{_datadir}/icons/hicolor/symbolic/apps/local.Tonewood-symbolic.svg
+%dir %{_datadir}/gnome-shell
+%dir %{_datadir}/gnome-shell/extensions
+%{_datadir}/gnome-shell/extensions/tonewood@local
+
+%changelog
+* @RPM_DATE@ coxackie <22049642+coxackie@users.noreply.github.com> - @VERSION@-@PKGREL@
+- Package the Tonewood engine and optional desktop clients for Fedora 45
