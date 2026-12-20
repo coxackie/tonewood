@@ -58,7 +58,7 @@ int main(int argc, char **argv)
         GtkWidget *button = wait_for(page, "Refresh application list");
         g_assert_cmpstr(gtk_button_get_icon_name(GTK_BUTTON(button)), ==, "view-refresh-symbolic");
         g_autoptr(GtkCssProvider) css = gtk_css_provider_new();
-        gtk_css_provider_load_from_resource(css, "/local/Tonewood/style.css");
+        gtk_css_provider_load_from_resource(css, "/io/github/coxackie/Tonewood/style.css");
         gtk_style_context_add_provider_for_display(gtk_widget_get_display(button), GTK_STYLE_PROVIDER(css),
                                                    GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
         g_signal_emit_by_name(button, "clicked");

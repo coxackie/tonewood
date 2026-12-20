@@ -59,7 +59,7 @@ Shell 51 extension adds optional playback processing controls to the top bar.
 
 %install
 %make_install PREFIX=%{_prefix} install-gui install-gnome
-desktop-file-validate %{buildroot}%{_datadir}/applications/local.Tonewood.desktop
+desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.coxackie.Tonewood.desktop
 
 %files
 %dir %{_licensedir}/%{name}
@@ -82,9 +82,9 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/local.Tonewood.deskto
 %license %{_licensedir}/%{name}-gtk/Geezer-LICENSE
 %{engine_dir}/tonewood-gtk
 %{_bindir}/tonewood-gtk
-%{_datadir}/applications/local.Tonewood.desktop
-%{_datadir}/icons/hicolor/scalable/apps/local.Tonewood.svg
-%{_datadir}/icons/hicolor/symbolic/apps/local.Tonewood-symbolic.svg
+%{_datadir}/applications/io.github.coxackie.Tonewood.desktop
+%{_datadir}/icons/hicolor/scalable/apps/io.github.coxackie.Tonewood.svg
+%{_datadir}/icons/hicolor/symbolic/apps/io.github.coxackie.Tonewood-symbolic.svg
 %dir %{_datadir}/gnome-shell
 %dir %{_datadir}/gnome-shell/extensions
 %{_datadir}/gnome-shell/extensions/tonewood@local

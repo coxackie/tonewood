@@ -1130,7 +1130,7 @@ static void action(GSimpleAction *item, GVariant *parameter, gpointer data)
 static void activate(GtkApplication *app, struct view *v)
 {
     if (!v->ui) {
-        v->ui = gtk_builder_new_from_resource("/local/Tonewood/window.ui");
+        v->ui = gtk_builder_new_from_resource("/io/github/coxackie/Tonewood/window.ui");
         v->window = GTK_WINDOW(widget(v, "window"));
         gtk_window_set_application(v->window, app);
         gtk_window_set_title(v->window, DISPLAY_NAME);

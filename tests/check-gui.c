@@ -36,6 +36,8 @@ static void appearance(const char *step)
 static void offline(void)
 {
     DO("make", "-s", "PREFIX=/tmp/.local", "install-gui");
+    assert(file_contains(".local/share/applications/io.github.coxackie.Tonewood.desktop",
+                         "Icon=io.github.coxackie.Tonewood\n"));
     assert(file_contains(".local/share/licenses/tonewood-gtk/LICENSE", "Version 3, 29 June 2007"));
     g_autofree char *notice = read_text("gui/Geezer-LICENSE");
     check_file(".local/share/licenses/tonewood-gtk/Geezer-LICENSE", notice);

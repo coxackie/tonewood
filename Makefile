@@ -4,7 +4,7 @@ VERSION := 0.1.0
 # Use 1 for the first stable release. Otherwise bump only for incompatible
 # engine/controller, graph, private plugin or storage changes (see ARCHITECTURE.md).
 ENGINE_PROTOCOL := 0.8
-APP_ID := local.Tonewood
+APP_ID := io.github.coxackie.Tonewood
 ENGINE := tonewood
 CTL := $(ENGINE)ctl
 GUI := $(ENGINE)-gtk

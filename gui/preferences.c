@@ -176,7 +176,7 @@ void preferences_show(GtkWindow *window)
 {
     struct preferences *p = g_object_get_data(G_OBJECT(window), "preferences");
     if (!p->dialog) {
-        g_autoptr(GtkBuilder) ui = gtk_builder_new_from_resource("/local/Tonewood/preferences.ui");
+        g_autoptr(GtkBuilder) ui = gtk_builder_new_from_resource("/io/github/coxackie/Tonewood/preferences.ui");
         p->dialog = g_object_ref(ADW_PREFERENCES_DIALOG(gtk_builder_get_object(ui, "preferences")));
         p->style_row = ADW_COMBO_ROW(gtk_builder_get_object(ui, "color-style"));
         p->accent_row = ADW_COMBO_ROW(gtk_builder_get_object(ui, "accent-color"));

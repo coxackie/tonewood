@@ -23,7 +23,8 @@ static void pick_file(GtkFileDialog *picker, GtkWindow *parent, GCancellable *ca
 #define gtk_file_dialog_open pick_file
 #define gtk_file_dialog_open_finish(picker, result, error) g_task_propagate_pointer(G_TASK(result), error)
 #define DISPLAY_NAME "Tonewood Test"
-#define APP_ID "local.Tonewood.Test"
+#define DESKTOP_ID "io.github.coxackie.Tonewood"
+#define APP_ID DESKTOP_ID ".Test"
 #undef APP_VERSION
 #define APP_VERSION "test"
 #define main application_main
@@ -392,7 +393,7 @@ static void keyboard_shortcuts(struct view *v)
 
 static void check_icon(GtkIconTheme *theme, gboolean symbolic, const char *path)
 {
-    g_autoptr(GtkIconPaintable) icon = gtk_icon_theme_lookup_icon(theme, "local.Tonewood", NULL,
+    g_autoptr(GtkIconPaintable) icon = gtk_icon_theme_lookup_icon(theme, DESKTOP_ID, NULL,
         symbolic ? 16 : 128, 1, GTK_TEXT_DIR_NONE, symbolic ? GTK_ICON_LOOKUP_FORCE_SYMBOLIC : 0);
     GFile *file = gtk_icon_paintable_get_file(icon);
     g_assert_nonnull(file);
@@ -405,8 +406,8 @@ static void appearance(struct view *v, const char *step)
     g_assert_null(v->watch);
     if (g_str_equal(step, "appearance")) {
         GtkIconTheme *theme = gtk_icon_theme_get_for_display(gtk_widget_get_display(GTK_WIDGET(v->window)));
-        check_icon(theme, FALSE, "/tmp/.local/share/icons/hicolor/scalable/apps/local.Tonewood.svg");
-        check_icon(theme, TRUE, "/tmp/.local/share/icons/hicolor/symbolic/apps/local.Tonewood-symbolic.svg");
+        check_icon(theme, FALSE, "/tmp/.local/share/icons/hicolor/scalable/apps/" DESKTOP_ID ".svg");
+        check_icon(theme, TRUE, "/tmp/.local/share/icons/hicolor/symbolic/apps/" DESKTOP_ID "-symbolic.svg");
         keyboard_shortcuts(v);
     }
     AdwStyleManager *manager = adw_style_manager_get_for_display(gtk_widget_get_display(GTK_WIDGET(v->window)));
@@ -2998,7 +2999,7 @@ int main(int argc, char **argv)
     scenario = argv[1];
     struct view v = {0};
     g_autoptr(AdwApplication) app = adw_application_new(APP_ID, G_APPLICATION_NON_UNIQUE);
-    g_application_set_resource_base_path(G_APPLICATION(app), "/local/Tonewood");
+    g_application_set_resource_base_path(G_APPLICATION(app), "/io/github/coxackie/Tonewood");
     g_signal_connect(app, "activate", G_CALLBACK(activate), &v);
     g_idle_add(drive, &v);
     int result = g_application_run(G_APPLICATION(app), 1, argv);

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+The GTK client’s desktop ID is now `io.github.coxackie.Tonewood`. You may
+need to pin the launcher again. If the Shell menu no longer opens the client,
+sign out and back in to reload the extension. Audio settings are unchanged.
+
 ## 0.1.0 — First public beta
 
 Tonewood processes stereo playback across applications, with or without a GUI.

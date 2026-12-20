@@ -21,7 +21,7 @@ int main(int argc, char **argv)
     DO("cp", "/tests/gnome-controller.js", EXT "controller.js");
     DO("cp", "/tests/gnome.js", EXT "extension.js");
     assert(!g_mkdir_with_parents("share/applications", 0700));
-    write_text("share/applications/local.Tonewood.desktop",
+    write_text("share/applications/io.github.coxackie.Tonewood.desktop",
                "[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/bin/touch /tmp/launched\n");
     DO("gsettings", "set", "org.gnome.shell", "enabled-extensions", "['tonewood@local']");
     Session s = session(48000);

@@ -51,8 +51,8 @@ Use neutral source filenames, function names and types.
 Do not prefix every internal identifier with the product name.
 
 Use the `tonewood` XDG namespace, `tonewood` and `tonewood.out` PipeWire
-nodes and `local.Tonewood` desktop ID. Keep these technical identifiers
-independent of display text. Do not invent a publisher-owned application ID.
+nodes and `io.github.coxackie.Tonewood` desktop ID. The Shell extension UUID
+is `tonewood@local`. Keep these technical identifiers independent of display text.
 
 ## Audio engineering
 
