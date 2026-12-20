@@ -102,6 +102,11 @@ Tonewood’s Dynamic Bass and simple on/off controls for each effect. We looked
 to EasyEffects for ideas on remembering presets per output and letting
 individual apps skip processing.
 
+## Use of AI
+
+Tonewood’s design, planning and implementation decisions are human-led.
+AI tools are used extensively to write the code.
+
 ## Licence
 
 Copyright © 2026 Tonewood contributors. You may redistribute and modify Tonewood
