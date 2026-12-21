@@ -24,11 +24,11 @@ static void check_file(const char *path, const char *expected)
     g_assert_cmpmem(data, size, expected, strlen(expected));
 }
 
-static void appearance(const char *step)
+static void appearance(const char *step, const char *config)
 {
     const char *contrast = !strcmp(step, "appearance-contrast") ?
         "ADW_DEBUG_HIGH_CONTRAST=1" : "ADW_DEBUG_HIGH_CONTRAST=0";
-    pid_t pid = spawn_fds(-1, 1, 2, ARGS("env", "XDG_CONFIG_HOME=/tmp/appearance", "G_DEBUG=fatal-warnings",
+    pid_t pid = spawn_fds(-1, 1, 2, ARGS("env", config, "G_DEBUG=fatal-warnings",
                           "ADW_DEBUG_ACCENT_COLOR=teal", contrast, "./offline-test", step));
     g_assert_cmpint(finish(pid, 5), ==, 0);
 }
@@ -43,22 +43,34 @@ static void offline(void)
     check_file(".local/share/licenses/tonewood-gtk/Geezer-LICENSE", notice);
     /* The client resolves its sibling controller via /proc/self/exe. */
     DO("cp", BIN "gui-test", "offline-test");
-    appearance("appearance");
+    const char *config = "XDG_CONFIG_HOME=/tmp/appearance";
+    appearance("appearance", config);
     struct stat st;
     assert(!stat(APPEARANCE, &st) && (st.st_mode & 0777) == 0700);
     assert(!stat(PREFS, &st) && (st.st_mode & 0777) == 0600);
-    check_file(PREFS, "[appearance]\ncolor-style=dark\naccent-color=orange\n");
+    const char *dark = "[appearance]\ncolor-style=dark\naccent-color=orange\n";
+    const char *defaults = "[appearance]\ncolor-style=system\naccent-color=system\n";
+    check_file(PREFS, dark);
     write_text(SETTINGS, "controller-owned");
-    appearance("appearance-contrast");
-    appearance("appearance-saved");
-    check_file(PREFS, "[appearance]\ncolor-style=system\naccent-color=system\n");
+    appearance("appearance-contrast", config);
+    appearance("appearance-saved", config);
+    check_file(PREFS, defaults);
     const char *invalid = "[appearance]\ncolor-style=unknown\naccent-color=invalid\n";
     write_text(PREFS, invalid);
-    appearance("appearance-invalid");
+    appearance("appearance-invalid", config);
     check_file(PREFS, invalid);
     assert(!unlink(PREFS) && !mkdir(PREFS, 0700));
-    appearance("appearance-failure");
+    appearance("appearance-failure", config);
     check_file(SETTINGS, "controller-owned");
+
+    const char *relative = "XDG_CONFIG_HOME=relative-config";
+    const char *fallback = "/tmp/.config/tonewood/gtk.conf";
+    appearance("appearance", relative);
+    check_file(fallback, dark);
+    appearance("appearance-saved", relative);
+    check_file(fallback, defaults);
+    assert(access("relative-config/tonewood/gtk.conf", F_OK) && errno == ENOENT);
+    assert(!unlink(fallback));
     puts("GTK: offline preferences, swatches, EQ colors, High Contrast, persistence, fallback and save failure passed");
 }
 

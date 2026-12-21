@@ -30,10 +30,21 @@ static guint choice(GKeyFile *file, const char *key, const char *const *names)
     return 0;
 }
 
+static char *appearance_path(void)
+{
+    const char *base = g_getenv("XDG_CONFIG_HOME");
+    if (base && g_path_is_absolute(base))
+        return g_build_filename(base, "tonewood", "gtk.conf", NULL);
+    const char *home = g_getenv("HOME");
+    if (!home || !g_path_is_absolute(home)) return NULL;
+    return g_build_filename(home, ".config", "tonewood", "gtk.conf", NULL);
+}
+
 static gboolean save_appearance(guint style, guint accent)
 {
-    g_autofree char *dir = g_build_filename(g_get_user_config_dir(), "tonewood", NULL);
-    g_autofree char *path = g_build_filename(dir, "gtk.conf", NULL);
+    g_autofree char *path = appearance_path();
+    if (!path) return FALSE;
+    g_autofree char *dir = g_path_get_dirname(path);
     g_autoptr(GKeyFile) file = g_key_file_new();
     g_key_file_set_string(file, "appearance", "color-style", styles[style]);
     g_key_file_set_string(file, "appearance", "accent-color", accents[accent]);
@@ -207,9 +218,9 @@ void preferences_init(GtkWindow *window)
 {
     struct preferences *p = g_new0(struct preferences, 1);
     g_object_set_data_full(G_OBJECT(window), "preferences", p, free_preferences);
-    g_autofree char *path = g_build_filename(g_get_user_config_dir(), "tonewood", "gtk.conf", NULL);
+    g_autofree char *path = appearance_path();
     g_autoptr(GKeyFile) file = g_key_file_new();
-    if (g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL)) {
+    if (path && g_key_file_load_from_file(file, path, G_KEY_FILE_NONE, NULL)) {
         p->style = choice(file, "color-style", styles);
         p->accent = choice(file, "accent-color", accents);
     }

@@ -163,8 +163,9 @@ Open **Preferences** with `Ctrl+,`.
 
 - **General → Appearance:** Color style and Accent color follow the desktop
   by default. High Contrast overrides custom accents. These GTK-only choices
-  work offline and are saved in `$XDG_CONFIG_HOME/tonewood/gtk.conf` (normally
-  `~/.config/tonewood/gtk.conf`).
+  work offline and are saved in `$XDG_CONFIG_HOME/tonewood/gtk.conf`. Like the
+  engine, the GTK client uses `$HOME/.config` when `XDG_CONFIG_HOME` is unset,
+  empty or relative.
 - **General → Startup → Start at Login:** off by default. Enable it to start
   System Output at the next graphical login without GTK. Changing it does not
   start or stop the current engine. While enabled, installed clients also use
