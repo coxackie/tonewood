@@ -14,7 +14,8 @@ EXTENSION := $(ENGINE)@local
 EXTDIR := $(PREFIX)/share/gnome-shell/extensions/$(EXTENSION)
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2
-WARN := -std=c11 -Wall -Wextra -Werror
+CSTD := -std=c23
+WARN := $(CSTD) -Wall -Wextra -Werror
 PW_DEPS := 'libpipewire-0.3 >= 1.6.8' libspa-0.2
 GTK_DEPS := 'gtk4 >= 4.18' 'libadwaita-1 >= 1.7' 'glib-2.0 >= 2.80' gio-2.0 gobject-2.0 cairo pango pangocairo
 # Query only the requested target's dependencies. A failed $(shell ...) alone returns empty flags.
@@ -94,10 +95,10 @@ $(BUILD)/$(GUI): gui/main.c gui/client.c gui/equalizer.c gui/graphic.c gui/respo
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) $(BRANDING) $(filter %.c,$^) $(LDFLAGS) -o $@ $(call pkg,--cflags --libs $(GTK_DEPS)) -lm
 
 compile_flags.txt: Makefile
-	printf '%s\n' -std=c11 $(call pkg,--cflags $(PW_DEPS) sndfile) $(BRANDING) $(PROTOCOL_FLAG) > $@
+	printf '%s\n' $(CSTD) $(call pkg,--cflags $(PW_DEPS) sndfile) $(BRANDING) $(PROTOCOL_FLAG) > $@
 
 gui/compile_flags.txt: Makefile
-	printf '%s\n' -std=c11 $(BRANDING) $(call pkg,--cflags $(GTK_DEPS)) > $@
+	printf '%s\n' $(CSTD) $(BRANDING) $(call pkg,--cflags $(GTK_DEPS)) > $@
 
 $(BUILD)/$(APP_ID).desktop: data/application.desktop.in Makefile | $(BUILD)
 	sed -e 's/@DISPLAY_NAME@/$(DISPLAY_NAME)/g' -e 's/@APP_ID@/$(APP_ID)/g' -e 's/@GUI@/$(GUI)/g' $< > $@

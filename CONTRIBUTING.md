@@ -10,8 +10,9 @@ should solve a listening problem without making everyone run more software.
 See [requirements](GUIDE.md#requirements) for build tools, playback policy and
 optional clients, and [distribution coverage](docs/VALIDATION.md#distribution-coverage)
 for the tested x86-64 environments.
-A full checkout includes the tests. No installation, desktop or live audio
-session is required to compile the engine.
+All C targets, including the optional GTK client and tests, require a compiler
+that accepts `-std=c23`. A full checkout includes the tests. No installation,
+desktop or live audio session is required to compile the engine.
 
 ```sh
 make                         # engine, controller and private plugins
@@ -33,7 +34,7 @@ executables or plugins. Use a separate checkout or deactivate the route first.
 | Exclusions and login | [controller](src/applications.c), [WirePlumber hook](data/tonewood-exclusions.lua), [supervision](src/autostart.c) |
 | Optional clients | [GTK client](gui/client.c), [Shell controller](gnome/controller.js) |
 
-Keep code small, C11 and explicit about ownership. Prefer PipeWire built-ins,
+Use C23. Keep code small and ownership explicit. Prefer PipeWire built-ins,
 then maintained system libraries. Explain any original DSP or new dependency.
 Do not allocate, lock, log or perform I/O in real-time processing. Keep the
 clients disposable and follow the [GNOME HIG](https://developer.gnome.org/hig/).
@@ -51,7 +52,7 @@ headphone corrections, personal impulses or private configuration.
 
 ## Test and report
 
-Run the affected [isolated suites](tests/README.md) one at a time. Use C11
+Run the affected [isolated suites](tests/README.md) one at a time. Use C23
 for tests, fixtures and orchestration except for GNOME Shell's JS fixtures.
 Shell and Make are for building, isolating and launching. If isolation fails,
 stop. Never try the test binary on a live desktop. For audio changes include

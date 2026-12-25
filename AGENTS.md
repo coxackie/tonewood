@@ -9,10 +9,10 @@ or routing work, read [processing](docs/AUDIO-PROCESSING.md) or
 
 ## Engineering principles
 
-- Keep the C11 native PipeWire engine (host and disposable controller)
+- Keep the C23 native PipeWire engine (host and disposable controller)
   buildable, installable and usable without GTK, libadwaita, a display
   or a GUI process.
-- Use GTK4 and libadwaita only for a separate, optional reference client.
+- Use GTK4 and libadwaita only for a separate, optional C23 reference client.
   GUI exit or failure must leave processing unchanged.
 - Full headless feature parity is a permanent acceptance criterion for
   every enhancement. All non-presentational GUI actions, engine state and
@@ -85,7 +85,7 @@ is `tonewood@local`. Keep these technical identifiers independent of display tex
 
 ## Validation
 
-- Write regression tests, fixtures and test orchestration in C11. Only the
+- Write regression tests, fixtures and test orchestration in C23. Only the
   GNOME Shell extension uses JS tests. Keep shell and Make limited to build,
   isolation and launching. Use synthetic audio fixtures; run only through
   the [isolated launchers](tests/README.md). Stop if isolation fails.

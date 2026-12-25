@@ -14,7 +14,7 @@ below. **If isolation fails, stop. Never run the test binaries on the desktop.**
 
 Start with the affected suite. Cover engine changes headlessly through the
 [control interface](../CONTROL.md), not just in GTK. Write tests, synthetic
-fixtures and orchestration in C11; only the Shell extension uses JS tests.
+fixtures and orchestration in C23; only the Shell extension uses JS tests.
 Keep shell and Make for building, isolation and launching. See
 [Contributing](../CONTRIBUTING.md) and [Validation](../docs/VALIDATION.md).
 
@@ -38,7 +38,7 @@ for the isolated Fedora and Ubuntu test environments):
 - Linux with unprivileged user namespaces, `/proc`, pidfds, `close_range()`
   and `renameat2()`; Bubblewrap (`bwrap`), `sed`, `grep` and GNU coreutils
   including `timeout`.
-- [Engine build requirements](../GUIDE.md#requirements): C11 compiler, GNU
+- [Engine build requirements](../GUIDE.md#requirements): C23 compiler, GNU
   Make ≥ 4.2, `pkg-config`, PipeWire ≥ 1.6.8 and SPA headers, libsndfile
   (`sndfile`) and `ladspa.h` (Arch `ladspa`). Fault injection needs a linker
   supporting `--wrap`.

@@ -212,7 +212,7 @@ because it changed device names.
 
 ### Headless engine and controller
 
-- **Build:** C11 compiler, GNU Make ≥ 4.2, `pkg-config`, PipeWire ≥ 1.6.8
+- **Build:** C23 compiler, GNU Make ≥ 4.2, `pkg-config`, PipeWire ≥ 1.6.8
   with SPA headers (`libpipewire-0.3`, `libspa-0.2`), libsndfile development
   files (`sndfile`) and `ladspa.h`. The LADSPA header is build-only; Tonewood
   supplies its own Dynamic Bass and Output Limiter plugins.
