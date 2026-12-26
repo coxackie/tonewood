@@ -50,6 +50,10 @@ map on device sync, even if empty. Reject stale, conflicting or duplicate identi
 
 - ALSA: PCI bus path or screened USB serial, vendor/product, profile and `Route.name`.
 - Bluetooth: canonical address, playback role or profile, and route if present.
+  If the sink names a card, require a matching BlueZ card and a known route map.
+  A first empty map or an absent `Route` parameter confirms no connector; a
+  pending first map or a failed enumeration does not. During later refreshes
+  keep the last complete map until the device barrier.
 - Explicitly virtual sinks without a card or device API: node name and optional profile.
 
 A jack identifies a connector, not headphones. Without a unique key, fixed

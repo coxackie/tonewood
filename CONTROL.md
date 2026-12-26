@@ -668,6 +668,11 @@ active connector names for one profile device prevent identification until a
 clean enumeration. After card removal a surviving sink needs fresh node
 properties; reuse of the numerical card ID alone is not enough.
 
+A Bluetooth sink advertising a card must resolve to a Bluetooth card before
+settings can be recalled. Until the first route enumeration completes, Follow
+holds the output as `unsupported` and fixed `resume` fails. A missing card is
+not a cardless sink. Genuinely cardless sinks and cards reporting no connector
+still use the address and playback profile alone.
 
 For a fixed route, `resume` validates the checkpoint and makes a
 fresh private runtime copy of any impulse before starting the host, even for a

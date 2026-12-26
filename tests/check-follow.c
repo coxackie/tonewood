@@ -442,6 +442,21 @@ static void checkpoints(void)
         end_route(route);
         destroy_id(bt.id);
     }
+    /* Same address and profile as the saved cardless sink, but the advertised
+     * card is missing. A fresh controller and Follow must both withhold recall. */
+    Device orphan = add_sink("bluez_output.demo.4", 1, "device.api = bluez5 api.bluez5.address = \"02:00:00:00:00:AB\" "
+                             "api.bluez5.profile = a2dp-sink device.id = 99999 card.profile.device = 5");
+    g_autofree char *target = token(&p, orphan);
+    select_sink(orphan);
+    WAIT(3, is_default("bluez_output.demo.4"));
+    expect("last_settings", "0");
+    reject("cannot uniquely identify", "resume", "--explicit", target);
+    route = ctl("follow");
+    g_autoptr(Snapshot) held = observed("unsupported", target, NULL);
+    check(held, "check", "unavailable", "recovery", "1");
+    detached();
+    end_route(route);
+    destroy_id(orphan.id);
     unchanged(checkpoint, saved);
     destroy_id(b.id);
     destroy_id(p.a.id);

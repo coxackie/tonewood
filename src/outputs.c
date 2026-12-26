@@ -22,7 +22,7 @@ struct observation {
     int route_seq, route_sync;
     uint64_t serial;
     enum pw_node_state state;
-    bool effects, metadata, player, conflict, received, stale;
+    bool effects, metadata, player, conflict, received, stale, routes_known;
     int32_t rate;
     char *name;
     const char *transport;
@@ -127,7 +127,8 @@ static void routes_done(void *data, int seq)
     struct pw_properties *old = o->routes;
     o->routes = o->pending_routes;
     o->pending_routes = NULL;
-    bool update = old->dict.n_items != o->routes->dict.n_items;
+    bool update = !o->routes_known || old->dict.n_items != o->routes->dict.n_items;
+    o->routes_known = true;
     const struct spa_dict_item *item;
     spa_dict_for_each(item, &old->dict)
         if (!spa_streq(item->value, pw_properties_get(o->routes, item->key))) {
@@ -138,18 +139,25 @@ static void routes_done(void *data, int seq)
     if (update) changed(o->outputs);
 }
 
-static void refresh_routes(struct observation *o, bool readable)
+/* No Route parameter is conclusive; an unreadable or failed query is not. */
+static void clear_routes(struct observation *o, bool known)
 {
-    struct pw_device *device = (struct pw_device *)o->proxy;
     spa_clear_ptr(o->pending_routes, pw_properties_free);
-    if (readable && (o->route_seq = pw_device_enum_params(device, 0, SPA_PARAM_Route, 0, UINT32_MAX, NULL)) >= 0 &&
-        (o->route_sync = pw_proxy_sync(o->proxy, 0)) >= 0 &&
-        (o->pending_routes = pw_properties_new(NULL, NULL)))
-        return;
-    if (o->routes->dict.n_items) {
+    if (o->routes_known != known || o->routes->dict.n_items) {
+        o->routes_known = known;
         pw_properties_clear(o->routes);
         changed(o->outputs);
     }
+}
+
+static void refresh_routes(struct observation *o)
+{
+    struct pw_device *device = (struct pw_device *)o->proxy;
+    spa_clear_ptr(o->pending_routes, pw_properties_free);
+    if ((o->route_seq = pw_device_enum_params(device, 0, SPA_PARAM_Route, 0, UINT32_MAX, NULL)) < 0 ||
+        (o->route_sync = pw_proxy_sync(o->proxy, 0)) < 0 ||
+        !(o->pending_routes = pw_properties_new(NULL, NULL)))
+        clear_routes(o, false);
 }
 
 static void device_info(void *data, const struct pw_device_info *info)
@@ -160,15 +168,16 @@ static void device_info(void *data, const struct pw_device_info *info)
     if ((info->change_mask & PW_DEVICE_CHANGE_MASK_PROPS) && info->props && capture(o, info->props, keys))
         changed(o->outputs);
     if (info->change_mask & PW_DEVICE_CHANGE_MASK_PARAMS) {
-        uint32_t flags = 0;
+        const struct spa_param_info *route = NULL;
         for (uint32_t i = 0; i < info->n_params; i++)
             if (info->params[i].id == SPA_PARAM_Route)
-                flags = info->params[i].flags;
+                route = &info->params[i];
         /* The bind already requested the initial snapshot. */
-        bool readable = flags & SPA_PARAM_INFO_READ;
-        if (flags != o->route_flags && (!readable || o->route_flags != SPA_ID_INVALID))
-            refresh_routes(o, readable);
-        o->route_flags = flags;
+        if (!route || !(route->flags & SPA_PARAM_INFO_READ))
+            clear_routes(o, !route);
+        else if (o->route_flags != SPA_ID_INVALID && o->route_flags != route->flags)
+            refresh_routes(o);
+        o->route_flags = route ? route->flags : 0;
     }
 }
 
@@ -305,7 +314,11 @@ static bool identify(const struct observation *node, char *key)
     char index[16];
     snprintf(index, sizeof index, "port.%u", node->profile);
     const char *port = routes ? pw_properties_get(routes, index) : NULL;
-    if (spa_streq(node->transport, "Bluetooth") || (d && spa_streq(pw_properties_get(d, PW_KEY_DEVICE_API), "bluez5"))) {
+    bool bluez = d && spa_streq(pw_properties_get(d, PW_KEY_DEVICE_API), "bluez5");
+    if (spa_streq(node->transport, "Bluetooth") || bluez) {
+        /* A surviving node must not inherit the cardless checkpoint while its card is missing. */
+        if (node->device != PW_ID_ANY && (!bluez || !card->routes_known))
+            return false;
         const char *address = pw_properties_get(n, "api.bluez5.address");
         const char *device = d ? pw_properties_get(d, "api.bluez5.address") : NULL;
         const char *role = pw_properties_get(n, "api.bluez5.profile");
@@ -438,7 +451,7 @@ void observe_output(struct outputs *outputs, struct pw_registry *registry, uint3
         if (o->routes && pw_device_add_listener(proxy, &o->hook, &device_events, o) >= 0) {
             pw_proxy_add_listener(proxy, &o->proxy_hook, &proxy_events, o);
             /* Queue both requests ahead of the controller's second core sync. */
-            refresh_routes(o, true);
+            refresh_routes(o);
         }
     } else {
         pw_node_add_listener(proxy, &o->hook, &node_events, o);

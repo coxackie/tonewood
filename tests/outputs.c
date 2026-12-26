@@ -386,6 +386,47 @@ int main(void)
     node_info(&sink, &info);
     output_key(&outputs, 91, key);
     assert(outputs.changed && *key && strstr(key, "~headset"));
+
+    /* A new controller can see fresh node properties before the card returns.
+     * Neither the absent card nor a different device reusing its ID is cardless. */
+    forget_output(&outputs, 43);
+    node_info(&sink, &info);
+    output_key(&outputs, 91, key);
+    assert(!*key);
+    card = bind_card(&outputs, 43);
+    device = SPA_DICT_INIT_ARRAY(hw);
+    device_info(card, &details);
+    single(card, 8, "headset", "Headset");
+    output_key(&outputs, 91, key);
+    assert(!*key);
+    forget_output(&outputs, 43);
+    card = bind_card(&outputs, 43);
+    device = SPA_DICT_INIT_ARRAY(bluez);
+    device_info(card, &details);
+    node_info(&sink, &info);
+    output_key(&outputs, 91, key);
+    assert(!*key);
+    outputs.changed = false;
+    proxy_listener->done(card, barrier); /* Even an empty first map completes identification. */
+    output_key(&outputs, 91, key);
+    assert(outputs.changed && spa_streq(key, first));
+    begin(card);
+    port(card, request, 8, SPA_DIRECTION_OUTPUT, "speaker", "Speaker", 1);
+    output_key(&outputs, 91, key);
+    assert(spa_streq(key, first)); /* Retain the complete map during a refresh. */
+    proxy_listener->done(card, barrier);
+    output_key(&outputs, 91, key);
+    assert(*key && strstr(key, "~speaker"));
+    /* An advertised but unreadable Route is not a confirmed absence. */
+    params[1].flags = 0;
+    device_info(card, &routes);
+    output_key(&outputs, 91, key);
+    assert(!*key);
+    device_info(card, &missing);
+    output_key(&outputs, 91, key);
+    assert(spa_streq(key, first));
+    params[1].flags = SPA_PARAM_INFO_READWRITE;
+    device_info(card, &routes);
     spa_clear_ptr(other.identity, pw_properties_free);
 
     props = SPA_DICT_INIT_ARRAY(wireless);
