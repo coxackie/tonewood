@@ -39,12 +39,53 @@ static int generate(unsigned count)
     return fwrite(padding, sizeof padding, 1, stdout) != 1 || fflush(stdout) != 0;
 }
 
+static const double tolerance = 1e-5;
+
 static int matches(struct frame x, double left, double right)
 {
-    return fabs(x.l - left) < 1e-5 && fabs(x.r - right) < 1e-5;
+    return fabs(x.l - left) < tolerance && fabs(x.r - right) < tolerance;
 }
 
-static int verify(unsigned count)
+struct hits { unsigned l, r; };
+
+static void compare(struct hits *hits, struct frame f, double l, double r)
+{
+    hits->l += fabs(f.l - l) < tolerance;
+    hits->r += fabs(f.r - r) < tolerance;
+}
+
+/* Only after a fixed EQ + room mismatch. Compare active audio after the filter
+ * history settles, never the silent tail. +q means capture[i] matches reference[i+q]. */
+static void evidence(unsigned since, bool last, struct frame f, double l, double r)
+{
+    enum { MIN_Q = 128, QUANTA = 4, MAX_Q = MIN_Q << (QUANTA - 1) };
+    static struct point { struct frame got; double l, r; } ring[MAX_Q];
+    static struct hits zero, aligned, ahead[QUANTA], behind[QUANTA];
+    static unsigned silent, checked;
+    zero.l += f.l == 0;
+    zero.r += f.r == 0;
+    silent += !f.l && !f.r;
+    if (since >= HISTORY + MAX_Q) {
+        checked++;
+        compare(&aligned, f, l, r);
+        for (unsigned j = 0, q = MIN_Q; j < QUANTA; j++, q *= 2) {
+            const struct point *prev = &ring[(since - q) % MAX_Q];
+            compare(&ahead[j], prev->got, l, r);
+            compare(&behind[j], f, prev->l, prev->r);
+        }
+    }
+    ring[since % MAX_Q] = (struct point){f, l, r};
+    if (!last) return;
+    fprintf(stderr, "  Payload zeros from mismatch L/R/stereo: %u/%u/%u\n", zero.l, zero.r, silent);
+    if (!checked) return;
+    fprintf(stderr, "  Settled matches L/R over %u frames, reference offset 0: %u/%u",
+            checked, aligned.l, aligned.r);
+    for (unsigned j = 0, q = MIN_Q; j < QUANTA; j++, q *= 2)
+        fprintf(stderr, "; +%u: %u/%u, -%u: %u/%u", q, ahead[j].l, ahead[j].r, q, behind[j].l, behind[j].r);
+    fputc('\n', stderr);
+}
+
+static int verify(unsigned count, bool expect_both)
 {
     static struct frame dry[HISTORY], eq[HISTORY], room[HISTORY];
     float tone[EQ_TAPS];
@@ -62,7 +103,7 @@ static int verify(unsigned count)
         taps[ntaps++] = i;
     }
     struct frame f;
-    unsigned i = 0;
+    unsigned i = 0, first = count + HISTORY;
     size_t bytes;
     while ((bytes = fread(&f, 1, sizeof f, stdin)) == sizeof f) {
         if (!(fabsf(f.l) < 1 && fabsf(f.r) < 1))
@@ -98,6 +139,11 @@ static int verify(unsigned count)
         int mask = (f.l == dry[k].l && f.r == dry[k].r) |
                    (matches(f, l, r) << 1) | (matches(f, rl, rr) << 2) |
                    (matches(f, bl, br) << 3);
+        if (expect_both && i < first && !(mask & (1 << 3))) {
+            first = i;
+            fprintf(stderr, "  EQ + room frame %u: got %.9g, %.9g; expected %.9g, %.9g\n", i, f.l, f.r, bl, br);
+        }
+        if (i >= first && i < count) evidence(i - first, i + 1 == count, f, bl, br);
         if (putchar(mask) == EOF)
             return 1;
         i++;
@@ -119,6 +165,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "generate") == 0)
         return generate(n);
     if (strcmp(argv[1], "verify") == 0)
-        return verify(n);
+        return verify(n, false);
+    if (strcmp(argv[1], "verify-both") == 0)
+        return verify(n, true);
     return 1;
 }

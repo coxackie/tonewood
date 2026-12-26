@@ -112,6 +112,12 @@ during direct, processed and bypassed playback. Select either or both.
 **Bare [reliability](check-reliability.c) runs all five checks**, including
 the three [resource probes](#resource-comparisons).
 
+For a fixed EQ + room mismatch, the continuity check reports the first bad
+stereo sample, payload zeros and, when enough audio remains, per-channel matches
+after filter history settles. An offset of +128 compares captured samples with
+the reference 128 frames ahead. A match alone cannot identify which node missed
+a cycle.
+
 For a **local impulse investigation**, pass one or more absolute sandbox paths
 instead of running the generated cases or `--cost`. For example, if you have a
 synthetic `tests/probe.wav`:
@@ -146,9 +152,9 @@ captures with `sh tests/run-isolated follow engine matrix`.
 
 `engine` and `matrix` capture both stereo destinations together across 12
 switches. The [strict decoder](follow-frames.c) rejects wrong, mixed, unknown
-or overlapping output. Keep the first bad frame in failure reports, including
-one-channel failures. Silent gaps and skipped source frames are counted, not
-forbidden. **A pass does not mean gapless switching.**
+or overlapping output and repeated or backward source frames. Keep the first
+bad frame in failure reports, including one-channel failures. Silent gaps and
+skipped source frames are counted, not forbidden. **A pass does not mean gapless switching.**
 
 ## Lifecycle stress
 

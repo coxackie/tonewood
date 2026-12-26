@@ -87,6 +87,9 @@ int main(int argc, char **argv)
             if (prev >= 0 && id >= 0) {
                 int delta = id - prev - 1;
                 if (delta > 0) skipped += delta;
+                if (strict && delta < 0 && !back)
+                    fprintf(stderr, "First non-increasing frame %zu at %c: source=%d prior=%d\n",
+                            position, 'A' + i, id, prev);
                 if (delta < 0) back -= delta;
             }
             prev = id;
@@ -117,6 +120,6 @@ int main(int argc, char **argv)
         assert(v[expected[i]] >= 4096);
     }
     fflush(stdout);
-    if (strict) assert(!worst && !overlap);
+    if (strict) assert(!worst && !overlap && !back);
     return 0;
 }

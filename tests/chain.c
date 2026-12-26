@@ -1,5 +1,6 @@
 /* Independent stereo EQ and room references for the private chain tests. */
 #include "chain.h"
+#include <fcntl.h>
 
 Tap *reflections(int rate)
 {
@@ -121,7 +122,13 @@ void calibrate(int rate)
 static char *continuity(const char *action, int count, const char *input, int seconds, size_t expected)
 {
     g_autofree char *n = g_strdup_printf("%d", count);
-    pid_t pid = start_cmd(input, "continuity.raw", ARGS(BIN "continuity", action, n));
+    /* Keep binary masks separate from diagnostics, which must survive sandbox exit. */
+    int in = input ? open(input, O_RDONLY) : -1;
+    int out = open("continuity.raw", O_CREAT | O_TRUNC | O_WRONLY, 0600);
+    assert((!input || in >= 0) && out >= 0);
+    pid_t pid = spawn_fds(in, out, STDERR_FILENO, ARGS(BIN "continuity", action, n));
+    if (input) close(in);
+    close(out);
     g_assert_cmpint(finish(pid, seconds), ==, 0);
     char *data;
     size_t bytes;
@@ -144,16 +151,20 @@ unsigned char *verify_payload(int count, int mode)
 {
     static const char *names[] = {"dry", "tone", "room", "both"};
     int n = count + WINDOW;
-    unsigned char *masks = (unsigned char *)continuity("verify", count, "out.raw", 10, n);
+    const char *action = mode == BOTH ? "verify-both" : "verify";
+    unsigned char *masks = (unsigned char *)continuity(action, count, "out.raw", 10, n);
     if (mode == -1) return masks;
     assert(mode >= DRY && mode <= BOTH);
-    int first = -1, mismatches = 0;
+    int first = -1, last = -1, mismatches = 0, tail = 0;
     for (int i = 0; i < n; i++) {
         if (masks[i] & (1 << mode)) continue;
         if (first < 0) first = i;
+        last = i;
+        tail += i >= count;
         mismatches++;
     }
-    if (mismatches) g_error("%s: %d mismatches, first at frame %d", names[mode], mismatches, first);
+    if (mismatches) g_error("%s: %d mismatches, first at frame %d, last %d, tail %d",
+                            names[mode], mismatches, first, last, tail);
     return masks;
 }
 
