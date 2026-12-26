@@ -41,6 +41,8 @@ struct session {
     struct spa_hook core_hook, registry_hook, sink_hook, output_hook, client_hook, destination_hook;
     struct object *objects;
     struct outputs outputs;
+    uint32_t pinned_id;
+    char pinned_key[OUTPUT_BYTES];
     struct applications *apps;
     uint32_t cookie, sink_id, output_id, destination_id, client_id, pid, props_flags, profiler;
     struct progress progress;
@@ -718,13 +720,31 @@ static bool readback(struct session *s, const struct graphs *graphs)
 static bool supported_rate(const struct session *s);
 static bool apply(struct session *s, const struct graphs *g, unsigned changed);
 
-/* A connector can change without replacing the sink or its links. */
+/* A connector can change and return within one dispatch, without replacing
+ * the sink or links. Check each published map, not just the last one. */
+static void check_pin(struct outputs *outputs)
+{
+    struct session *s = SPA_CONTAINER_OF(outputs, struct session, outputs);
+    char key[OUTPUT_BYTES];
+    output_key(outputs, s->pinned_id, key);
+    if (!spa_streq(key, s->pinned_key)) s->stale = true;
+}
+
+static void pin_fixed_output(struct session *s, const struct chain *c)
+{
+    if (*s->follow) return; /* The owner publishes binding generations. */
+    s->pinned_id = s->destination_id;
+    strcpy(s->pinned_key, c->output);
+    s->outputs.notify = check_pin;
+}
+
 static bool same_output(const struct session *s, const struct chain *c)
 {
     char output[OUTPUT_BYTES];
+    if (s->stale) return false;
     if (*s->follow) {
         uint64_t serial;
-        if (s->stale || !s->destination_id || !*c->output ||
+        if (!s->destination_id || !*c->output ||
             effective_sink(&s->outputs, &serial) != s->destination_id || serial != s->target)
             return false;
     }
@@ -838,6 +858,7 @@ static bool activate(struct session *s, const char *mode, const char *key, bool 
         fputs("tonewoodctl: cannot restore last settings; check the checkpoint and impulse or activate without effects\n", stderr);
         return false;
     }
+    pin_fixed_output(s, &c);
     if (start_host(s, mode, target, &c))
         return true;
     if (*c.impulse) unlink(c.impulse);
@@ -881,7 +902,7 @@ static bool apply_batch(struct session *s, const struct graphs *g, unsigned chan
     while (!s->changed)
         if (!dispatch(s, end))
             return false;
-    return readback(s, g);
+    return readback(s, g) && !s->stale;
 }
 
 static bool apply(struct session *s, const struct graphs *g, unsigned changed)
@@ -920,7 +941,7 @@ static bool wait_frames(struct session *s, unsigned count)
     while (s->progress.frames < count)
         if (s->progress.lost || s->stale || !dispatch(s, end))
             return false;
-    return !s->progress.lost && s->running && route(s) == 1;
+    return !s->progress.lost && !s->stale && s->running && route(s) == 1;
 }
 
 static unsigned changed_settings(const struct chain *a, const struct chain *b)
@@ -1070,6 +1091,7 @@ static bool control(struct session *s, const char *command, const char *value)
         fprintf(stderr, "tonewoodctl: route %s has no matching selection; deactivate to recover\n", s->route);
         return false;
     }
+    pin_fixed_output(s, &old);
     struct chain c = old;
     bool status = !value && spa_streq(command, "status");
     bool verify = !value && spa_streq(command, "verify");
@@ -1463,6 +1485,7 @@ int main(int argc, char **argv)
             discovered = discover(&s, ctx);
             ok = discovered && (subscribe ? watch(&s) : command(&s, argc, argv));
             s.watching = false;
+            s.outputs.notify = NULL;
             forget_output(&s.outputs, PW_ID_ANY);
             pw_context_destroy(ctx);
         }

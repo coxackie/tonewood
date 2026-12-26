@@ -145,7 +145,7 @@ captures with `sh tests/run-isolated follow engine matrix`.
 | `notifications` | Overlapping metadata binds, default changes and unavailable preferences. |
 | `gain` | Controller killed mid-ramp, saved state and first audio on resume. |
 | `recovery` | No output, fallback, incompatible layouts, explicit streams, disconnection and MPRIS Pause. |
-| `connectors` | [Synthetic card](card.c) changing connectors on the same sink. |
+| `connectors` | [Synthetic card](card.c) changing connectors on the same sink during Follow and [fixed-route restore and verification](connector.c), including a switch back. |
 | `faults` | Interrupted or superseded edits, missing links, exclusive streams and competing filters. |
 | `restarts` | Private policy and server restarts, stale tokens and rate changes. |
 | `unavailable` | Refusal to release audio at 32 kHz or without a profiler. |

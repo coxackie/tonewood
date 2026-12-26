@@ -249,6 +249,7 @@ void follow_start(struct follower *f, struct pw_core *core, uint32_t cookie)
 {
     f->core = core;
     f->cookie = cookie;
+    f->outputs.resident = true;
     f->outputs.notify = reconsider;
     f->outputs.recheck = recheck;
     f->sync = -1;

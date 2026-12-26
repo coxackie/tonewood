@@ -192,7 +192,7 @@ static void node_format(void *data, int seq, uint32_t id, uint32_t index, uint32
 static void node_info(void *data, const struct pw_node_info *info)
 {
     struct observation *o = data;
-    if (o->outputs->notify && !o->effects && info->props && (info->change_mask & PW_NODE_CHANGE_MASK_PROPS)) {
+    if (o->outputs->resident && !o->effects && info->props && (info->change_mask & PW_NODE_CHANGE_MASK_PROPS)) {
         const struct spa_dict *p = info->props;
         bool conflict = spa_atob(spa_dict_lookup(p, PW_KEY_NODE_EXCLUSIVE)) ||
                         (!o->player && spa_atob(spa_dict_lookup(p, "filter.smart")));
@@ -414,7 +414,7 @@ void observe_output(struct outputs *outputs, struct pw_registry *registry, uint3
                     spa_streq(spa_dict_lookup(props, PW_KEY_METADATA_NAME), "default");
     bool device = spa_streq(type, PW_TYPE_INTERFACE_Device) && spa_streq(media, "Audio/Device");
     bool effects = spa_streq(name, SINK_NAME) || spa_streq(name, OUTPUT_NAME);
-    bool player = outputs->notify && !effects && spa_streq(media, "Stream/Output/Audio");
+    bool player = outputs->resident && !effects && spa_streq(media, "Stream/Output/Audio");
     if (!metadata && !device && !(spa_streq(type, PW_TYPE_INTERFACE_Node) &&
                                   (effects || player || spa_streq(media, "Audio/Sink"))))
         return;
@@ -442,7 +442,7 @@ void observe_output(struct outputs *outputs, struct pw_registry *registry, uint3
         }
     } else {
         pw_node_add_listener(proxy, &o->hook, &node_events, o);
-        if (outputs->notify && !effects && !player)
+        if (outputs->resident && !effects && !player)
             pw_node_subscribe_params(proxy, (uint32_t[]){SPA_PARAM_Format}, 1);
     }
 }
@@ -489,7 +489,7 @@ void forget_output(struct outputs *outputs, uint32_t id)
         /* Invalidate only a resolved sink, not one of two ambiguous names.
          * A same-name replacement must wait for a fresh default. */
         uint64_t serial;
-        if (outputs->notify && id != PW_ID_ANY && o->identity && !o->routes && effective_sink(outputs, &serial) == id)
+        if (outputs->resident && id != PW_ID_ANY && o->identity && !o->routes && effective_sink(outputs, &serial) == id)
             spa_clear_ptr(default_metadata(outputs)->name, free);
         *p = o->next;
         /* Keep node names for default resolution. A lost card is not a

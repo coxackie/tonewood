@@ -8,7 +8,7 @@
 struct outputs {
     struct observation *items;
     struct pw_registry *registry;
-    bool changed;
+    bool changed, resident;
     void (*notify)(struct outputs *outputs);
     void (*recheck)(struct outputs *outputs, bool schedule);
 };

@@ -34,7 +34,7 @@ build/probe build/card build/reference: | build
 
 build/interrupt: $(CONTROLLER) /tests/interrupt.c | build
 	$(CC) $(WARN) -O2 $(VERSION_FLAG) $(PROTOCOL_FLAG) $^ -o $@ -Wl,--wrap=rename,--wrap=submit,--wrap=reset_progress $(call pkg,--cflags --libs $(PW_DEPS) sndfile) -lm
-build/capacity: /tests/capacity.c $(filter-out src/control.c,$(CONTROLLER)) | build
+build/capacity build/connector: build/%: /tests/%.c $(filter-out src/control.c,$(CONTROLLER)) | build
 	$(CC) $(WARN) -O2 $(VERSION_FLAG) $(PROTOCOL_FLAG) $^ -o $@ $(call pkg,--cflags --libs $(PW_DEPS) sndfile) -lm
 
 build/gui-test: /tests/gui.c gui/client.c gui/equalizer.c gui/graphic.c gui/response.c gui/preferences.c gui/applications.c build/resources.c
@@ -47,7 +47,7 @@ build/check-autostart: | build/systemctl
 build/check-gui: | gui build/gui-test build/systemctl
 build/check-applications build/check-controller build/check-chain build/check-upgrade: | build/reference
 build/check-follow build/check-lifecycle build/check-reliability: build/switch.o
-build/check-follow: | build/card build/probe build/decode build/interrupt build/reference
+build/check-follow: | build/card build/probe build/decode build/interrupt build/reference build/connector
 build/check-lifecycle: | build/decode build/interrupt
 build/check-transitions build/check-profiles build/check-storage: | build/interrupt
 build/check-capacity: | build/capacity

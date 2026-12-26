@@ -755,6 +755,45 @@ static int card_id(void)
     return 0;
 }
 
+static void fixed_connector(const char *target, int card, const char *ports, bool verify)
+{
+    g_autofree char *route = ctl("activate", "--explicit", target);
+    apply(route, "trim", "0.5");
+    apply(route, "eq", BANDS);
+    apply(route, "bypass");
+    pid_t app = play_stream(PLAY, EFFECT, NULL);
+    Path path = active_path(SINK, true);
+    matched(route, 6, "restore");
+    matched(route, 6, "verify");
+    if (!verify) matched(route, 0, "bypass");
+
+    g_autofree char *line = one_file("/tmp/connectors/config/tonewood/outputs/*~lineout/last.conf");
+    g_autofree char *phones = one_file("/tmp/connectors/config/tonewood/outputs/*~headphones/last.conf");
+    g_autofree char *a = read_text(line), *b = read_text(phones), *selection = read_text(SELECTION);
+    int out = open("connector.out", O_CREAT | O_TRUNC | O_WRONLY, 0600);
+    assert(out >= 0 && !setenv("TEST_PORTS", ports, 1));
+    pid_t child = spawn_fds(card, out, out, ARGS(BIN "connector", route, verify ? "verify" : "restore"));
+    close(out);
+    assert(!unsetenv("TEST_PORTS"));
+    int status = finish(child, 10);
+    g_autofree char *report = read_text("connector.out");
+    g_autofree char *observed_ports = g_strdup_printf("ports=%s\n", ports);
+    if (status != 1 || !strstr(report, observed_ports) || strstr(report, "check=matched"))
+        g_error("Stale %s across %s: exit %d\n%s", verify ? "verify" : "restore", ports, status, report);
+    unchanged(line, a);
+    unchanged(phones, b);
+    unchanged(SELECTION, selection);
+    assert(g_file_test(CANDIDATE, G_FILE_TEST_EXISTS) == !verify);
+    g_autoptr(Snapshot) after = snapshot();
+    bool back = ports[1] != 0;
+    check(after, "route", route, "target", target, "check", back ? "cached" : "unavailable",
+          "recovery", back && verify ? "0" : "1");
+    same_path(SINK, path, true);
+    stop(app);
+    WAIT(3, !has_node(PLAY));
+    deactivate(route);
+}
+
 static void connectors(void)
 {
     int fds[2], id;
@@ -797,6 +836,10 @@ static void connectors(void)
     stop(app);
     await("pending", NULL);
     apply(route, "deactivate");
+    fixed_connector(target, fds[1], "LH", false);
+    fixed_connector(target, fds[1], "LH", true);
+    fixed_connector(target, fds[1], "L", false);
+    fixed_connector(target, fds[1], "H", true);
     destroy_id(a.id);
     close(fds[1]);
     assert(!finish(card, 3));
