@@ -104,6 +104,7 @@ bool copy_ir(int source, char *temporary); /* Consumes source. */
 bool read_private_text(int dir, const char *file, char buf[CONFIG_BYTES]);
 bool publish_private(int dir, const char *file, const char *text, unsigned flags);
 bool valid_metadata(const struct chain *c);
+bool valid_chain(const struct chain *c);
 bool valid_impulse(const char *ir);
 bool set_ir_mix(struct chain *c, const char *value);
 void impulse_label(char *out, size_t size, const char *name);

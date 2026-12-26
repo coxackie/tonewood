@@ -142,7 +142,7 @@ bool load_chain(const char *file, const char *route, struct chain *c)
         strcpy(c->impulse, ir);
         strcpy(c->impulse_name, label ? label : "");
         strcpy(c->preset, preset ? preset : "");
-        valid = set_ir_mix(c, mix) && valid_metadata(c);
+        valid = set_ir_mix(c, mix) && valid_chain(c);
     }
     pw_properties_free(p);
     return valid;

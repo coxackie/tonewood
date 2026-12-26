@@ -114,7 +114,7 @@ bool valid_metadata(const struct chain *c)
     return !*c->preset || (memchr(c->preset, 0, sizeof c->preset) && valid_name(c->preset, ""));
 }
 
-static bool valid_chain(const struct chain *c)
+bool valid_chain(const struct chain *c)
 {
     return valid_metadata(c) && graph_text(c, NULL, 0);
 }

@@ -282,6 +282,11 @@ static void recovery(pid_t server)
     g_autoptr(GString) damaged = g_string_new(saved);
     assert(g_string_replace(damaged, "\nbands = \"\"", "\nbands = \"pk:\\t100:\\n0:1\"", 0) == 1);
     write_text(SELECTION, damaged->str);
+    defaults(fresh, current, true);
+    reject(NULL, current, "restore");
+    /* Numeric fields allow leading tabs, but a newline invalidates the entire layer. */
+    assert(g_string_replace(damaged, "\\n0:1", "\\t0:1", 1) == 1);
+    write_text(SELECTION, damaged->str);
     expect("bands", "pk: 100: 0:1");
     assert(!unlink(SELECTION));
     defaults(fresh, current, true);

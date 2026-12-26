@@ -11,6 +11,7 @@
 #define EDIT_IRS EDITS "/data/tonewood/ir-*"
 #define HOME_ALT "/tmp/alternate"
 #define SELECTION RUNTIME "/selection"
+#define CANDIDATE RUNTIME "/selection.next"
 #define NAME "Studio 1"
 #define LABEL "Café \"A\"\\room"
 #define warn(message, ...) g_free(control(ARGS(controller, __VA_ARGS__), 0, message))
@@ -499,10 +500,41 @@ static void interrupted_settings(const char *checkpoint, const char *copies, con
     end_route(route);
     same(checkpoint, trimmed);
     route = activate();
+    apply(route, "trim", "0.75");
     apply(route, "eq", BANDS);
-    g_autoptr(GString) equalized = contents(checkpoint), selection = contents(SELECTION);
-    replace_text(SELECTION, selection, BANDS, "invalid");
+    g_autoptr(GString) equalized = contents(checkpoint);
+    write_wav(ROOM, 48000, &(Tap){8192, 16384}, 1);
+    interrupt_edit(route, "ir", ROOM);
+    assert(!unlink(ROOM));
+    g_autoptr(GString) candidate = contents(CANDIDATE);
+    g_autofree char *owned = one_file(RUNTIME "/ir-*"), *name = g_path_get_basename(owned);
+    set_mode(owned, 0000); /* A valid record can retire even an unreadable IR. */
+    apply(route, "restore");
+    absent(CANDIDATE);
+    absent(owned);
+
+    /* Fabricate parseable but invalid records naming a never-imported WAV. */
+    const char *unrelated = RUNTIME "/ir-ABCDEF";
+    write_wav(unrelated, 48000, &(Tap){4096, -8192}, 1);
+    set_mode(unrelated, 0600);
+    g_autoptr(GString) saved = contents(unrelated);
+    assert(g_string_replace(candidate, name, "ir-ABCDEF", 0) == 1);
+    replace_text(CANDIDATE, candidate, "trim = 0.75\n", "trim = 0\n");
+    set_mode(CANDIDATE, 0600);
+    expect("recovery", "1");
+    reject("incomplete update", route, "trim", "0.5");
+    apply(route, "restore");
+    check("recovery", "0", "trim_scale", "0.75", "bands", BANDS, "impulse", "");
+    absent(CANDIDATE);
+    same(unrelated, saved);
+
+    replace_text(SELECTION, candidate, BANDS, "pk:1300:6:0");
+    check("check", "unavailable", "recovery", "1");
+    reject(NULL, route, "restore");
     end_route(route);
+    absent(SELECTION);
+    same(unrelated, saved);
+    assert(!unlink(unrelated));
     same(checkpoint, equalized);
     end_preferences(s);
 }
