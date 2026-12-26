@@ -698,7 +698,12 @@ static void unsafe_preferences(void)
     end_route(route);
     g_autofree char *ir = single_ir(copies);
     g_autoptr(GString) previous = contents(checkpoint), choices = contents(SETTINGS);
-    route = activate();
+    /* Activation can replace an unreadable file, but must not forget the saved preset. */
+    g_autofree char *key = destination();
+    set_mode(SETTINGS, 0200);
+    route = control(ARGS(controller, "activate", "--device", key), 0, "could not save preferences");
+    set_mode(SETTINGS, 0600);
+    same(SETTINGS, choices);
     g_autoptr(GString) dry = contents(SELECTION);
     check("preferred_mode", "device", "last_preset", "last", "last_settings", "1");
     g_autofree char *extra = g_strconcat(choices->str, "other=1\n", NULL);
@@ -755,7 +760,6 @@ static void unsafe_preferences(void)
         assert(!rename(paths[i], backup) && !symlink(backup, paths[i]));
     }
     check("preferred_mode", "explicit", "last_settings", "0");
-    g_autofree char *key = destination();
     route = control(ARGS(controller, "activate", "--explicit", key), 0, "could not save preferences");
     reject(NULL, route, "recall");
     write_wav(ROOM, 48000, (Tap[]){{4096, 4096}}, 1);

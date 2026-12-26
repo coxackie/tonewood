@@ -194,18 +194,26 @@ int checkpoint_status(const char *output)
     return status;
 }
 
-bool read_private_text(int dir, const char *file, char buf[CONFIG_BYTES])
+/* 1 valid text, 0 absent or malformed, -1 unreadable: do not overwrite from defaults. */
+static int read_text(int dir, const char *file, char buf[CONFIG_BYTES])
 {
     off_t size;
     int fd = open_private(dir, file, &size);
     if (fd < 0)
-        return false;
-    bool ok = size > 0 && size < CONFIG_BYTES && read(fd, buf, CONFIG_BYTES) == size;
+        return errno == ENOENT ? 0 : -1;
+    bool bounded = size > 0 && size < CONFIG_BYTES;
+    ssize_t n = bounded ? read(fd, buf, CONFIG_BYTES) : 0;
     close(fd);
-    if (!ok || memchr(buf, 0, size))
-        return false;
+    if (!bounded) return 0;
+    if (n != size) return -1;
+    if (memchr(buf, 0, size)) return 0;
     buf[size] = 0;
-    return true;
+    return 1;
+}
+
+bool read_private_text(int dir, const char *file, char buf[CONFIG_BYTES])
+{
+    return read_text(dir, file, buf) == 1;
 }
 
 /* Parse into a fresh chain. Only the output binding and bypass may be inherited. */
@@ -524,13 +532,16 @@ bool load_preset(const char *name, struct chain *c)
 struct preferences {
     const char *mode;
     char preset[NAME_BYTES + 1];
+    bool unreadable;
 };
 
 static struct preferences preferences(int dir)
 {
     struct preferences p = {.mode = "explicit"};
     char buf[CONFIG_BYTES], *text = buf;
-    if (dir < 0 || !read_private_text(dir, PREFERENCES, buf) || !spa_streq(strsep(&text, "\n"), "version=1"))
+    int status = dir < 0 ? -1 : read_text(dir, PREFERENCES, buf);
+    p.unreadable = status < 0;
+    if (status != 1 || !spa_streq(strsep(&text, "\n"), "version=1"))
         return p;
     const char *mode = field(&text, "mode="), *name = field(&text, "last_preset=");
     if ((!spa_streq(mode, "device") && !spa_streq(mode, "explicit")) ||
@@ -549,7 +560,7 @@ void remember(const char *mode, const char *preset)
     char text[CONFIG_BYTES];
     int n = snprintf(text, sizeof text, "version=1\nmode=%s\nlast_preset=%s\n",
                      mode ? mode : p.mode, preset ? preset : p.preset);
-    if (dir < 0 || n <= 0 || (size_t)n >= sizeof text || !publish_private(dir, PREFERENCES, text, 0))
+    if (p.unreadable || n <= 0 || (size_t)n >= sizeof text || !publish_private(dir, PREFERENCES, text, 0))
         fputs("tonewoodctl: could not save preferences\n", stderr);
     if (dir >= 0)
         close(dir);

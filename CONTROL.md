@@ -646,8 +646,10 @@ counts as a change to the chain.
 
 The controller records scope on successful fixed activation and preset name on
 successful `save`, `replace` or `load`. Missing, unsafe or malformed preferences
-give `explicit` and an empty name. These global preferences do not select a
-device or enable startup. Named preset operations require an owned route and committed
+give `explicit` and an empty name. If the controller cannot read an existing
+preferences file, it warns and skips the update rather than overwriting the
+other field with a default. These global preferences do not select a device
+or enable startup. Named preset operations require an owned route and committed
 selection without an unfinished edit. They never change routing. `save` and
 `rename` refuse name collisions; `replace` publishes the new config atomically
 after copying a changed impulse or reusing its own byte-identical copy.
