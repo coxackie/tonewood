@@ -10,7 +10,7 @@ enum { IR, EQ, TRIM, STEREO, CROSSFEED, LIMITER, BASS, COMPRESSION, STAGES,
        GRAPH_SLOTS = 8, ALL_SLOTS = (1u << GRAPH_SLOTS) - 1,
        BAND_BYTES = 2048, CONFIG_BYTES = 8192, IR_BYTES = 2 * 1024 * 1024 };
 _Static_assert(STAGES <= GRAPH_SLOTS, "no free adapter slot for another effect");
-extern const unsigned stage_at_slot[GRAPH_SLOTS];
+extern const unsigned stage_at_slot[];
 #define SELECTION "selection"
 #define CANDIDATE "selection.next"
 
@@ -100,7 +100,7 @@ unsigned inspect_ir(int fd, bool report);
 void print_ir_format(const char *impulse);
 bool copy_ir(int source, char *temporary); /* Consumes source. */
 /* Close the writer and reject failed, empty or truncated text. */
-bool finish_text(FILE *out, size_t size);
+[[nodiscard]] bool finish_text(FILE *out, size_t size);
 bool read_private_text(int dir, const char *file, char buf[CONFIG_BYTES]);
 bool publish_private(int dir, const char *file, const char *text, unsigned flags);
 bool valid_metadata(const struct chain *c);
@@ -128,7 +128,7 @@ bool edit_chain(struct chain *chain, const char *command, const char *value);
 /* The host only needs the native graph descriptions, not libsndfile or storage. */
 /* NULL graphs validates settings only, including inactive and hidden EQ layers.
  * Zero channels requests the IR marker only, without touching the file. */
-bool graph_text(const struct chain *chain, struct graphs *graphs, unsigned ir_channels);
+[[nodiscard]] bool graph_text(const struct chain *chain, struct graphs *graphs, unsigned ir_channels);
 bool module_path(char *path, size_t size, const char *name);
-bool build_graphs(const struct chain *chain, struct graphs *graphs, unsigned changed, unsigned modules);
-int submit(struct pw_node *node, const struct graphs *graphs, unsigned changed);
+[[nodiscard]] bool build_graphs(const struct chain *chain, struct graphs *graphs, unsigned changed, unsigned modules);
+[[nodiscard]] int submit(struct pw_node *node, const struct graphs *graphs, unsigned changed);

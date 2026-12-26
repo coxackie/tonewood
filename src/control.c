@@ -54,7 +54,7 @@ struct session {
     char protocol[32];
     struct pw_client *watch_owner;
     uint64_t generation;
-    char host[PATH_MAX], base[48], route[80], follow[16];
+    char host[PATH_MAX], base[48], route[80], follow[FOLLOW_STATE_BYTES];
     const char *mode;
     const struct graphs *expected;
     unsigned observed;
@@ -448,8 +448,8 @@ static void owner_info(void *data, const struct pw_client_info *info)
         if (!s->incompatible && !spa_atou32(spa_dict_lookup(info->props, FOLLOW_HELPER), &s->helper_fd, 10))
             s->failed = true;
         uint64_t generation, target;
-        char state[sizeof s->follow], extra;
-        if (sscanf(text, "%" SCNu64 ":%" SCNu64 ":%15[a-z]%c", &generation, &target, state, &extra) != 3) {
+        const char *state = parse_follow_state(text, &generation, &target);
+        if (!state) {
             s->failed = true;
             return;
         }

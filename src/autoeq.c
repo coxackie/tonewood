@@ -32,7 +32,8 @@ static const char *decimal(char **line)
 
 static enum shape filter_type(const char *kind)
 {
-    static const char *const names[SHAPES] = { "PK", "LSC", "HSC", "HPQ", "LPQ", "NO" };
+    static const char *const names[] = { "PK", "LSC", "HSC", "HPQ", "LPQ", "NO" };
+    static_assert(SPA_N_ELEMENTS(names) == SHAPES);
     if (spa_streq(kind, "HP")) return HIGH_PASS;
     if (spa_streq(kind, "LP")) return LOW_PASS;
     for (int i = 0; i < SHAPES; i++)

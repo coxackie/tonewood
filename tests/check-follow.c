@@ -1,5 +1,6 @@
 /* System Output regressions. Run only via sh tests/run-isolated follow. */
 #include "switch.h"
+#include "../src/route.h"
 #include <fcntl.h>
 #include <sndfile.h>
 #include <sys/stat.h>
@@ -16,6 +17,28 @@ typedef struct {
     Device a, b;
     char server[12], first[40], second[40];
 } Outputs;
+
+static void follow_records(void)
+{
+    uint64_t generation = UINT64_MAX, target = UINT64_MAX;
+    EQ(parse_follow_state("0:0:waiting", &generation, &target), "waiting");
+    assert(!generation && !target);
+    EQ(parse_follow_state("18446744073709551615:7:pending", &generation, &target), "pending");
+    assert(generation == UINT64_MAX && target == 7);
+    EQ(parse_follow_state("3:18446744073709551615:ready", &generation, &target), "ready");
+    assert(generation == 3 && target == UINT64_MAX);
+
+    const char *invalid[] = {
+        "18446744073709551616:7:ready", "3:18446744073709551620:ready",
+        "-1:7:ready", "3:+1:ready", " 1:7:ready", "3: 1:ready", ":7:ready", "3::ready",
+        "3:7", "3:7:", "3:7:ready!", "3:7:abcdefghijklmnop"
+    };
+    for (unsigned i = 0; i < G_N_ELEMENTS(invalid); i++) {
+        if (parse_follow_state(invalid[i], &generation, &target))
+            g_error("Accepted malformed Follow record: %s", invalid[i]);
+        assert(generation == 3 && target == UINT64_MAX);
+    }
+}
 
 static Outputs outputs(void)
 {
@@ -1053,6 +1076,7 @@ static const Suite *suite(const char *name)
 int main(int argc, char **argv)
 {
     test_init();
+    follow_records();
     char *defaults[] = {"engine", "storage", NULL};
     char **names = argc > 1 ? argv + 1 : defaults;
     for (int i = 0; names[i]; i++) suite(names[i]);

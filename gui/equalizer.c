@@ -306,6 +306,7 @@ static void append_band(struct editor *e, char *const *f)
     if (!f)
         f = flat;
     const char *types[] = { "Peak", "Low shelf", "High shelf", "High-pass", "Low-pass", "Notch", NULL };
+    static_assert(G_N_ELEMENTS(types) == SHAPES + 1);
     GtkWidget *type = gtk_drop_down_new_from_strings(types);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(type), band_shape(f[0]));
     gtk_widget_set_hexpand(type, TRUE);

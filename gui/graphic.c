@@ -149,6 +149,7 @@ static GtkWidget *slider(struct hints *h)
 }
 
 static const char *centres[] = { "31.25", "62.5", "125", "250", "500", "1000", "2000", "4000", "8000", "16000" };
+static_assert(G_N_ELEMENTS(centres) == GRAPHIC_BANDS);
 
 void graphic_set_bands(GtkGrid *grid, GPtrArray *bands)
 {

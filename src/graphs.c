@@ -9,7 +9,8 @@
 #include <sys/stat.h>
 
 
-const unsigned stage_at_slot[GRAPH_SLOTS] = { LIMITER, STEREO, CROSSFEED, IR, EQ, BASS, TRIM, COMPRESSION };
+const unsigned stage_at_slot[] = { LIMITER, STEREO, CROSSFEED, IR, EQ, BASS, TRIM, COMPRESSION };
+static_assert(SPA_N_ELEMENTS(stage_at_slot) == GRAPH_SLOTS);
 
 
 bool module_path(char *path, size_t size, const char *name)
@@ -178,7 +179,8 @@ static bool tone_graph(const struct chain *c, struct graphs *g)
 /* A NULL stream validates a retained but inactive layer or probes an import. */
 static bool write_bands(FILE *out, const char *bands, bool graphic)
 {
-    static const char *const types[SHAPES] = { "peaking", "lowshelf", "highshelf", "highpass", "lowpass", "notch" };
+    static const char *const types[] = { "peaking", "lowshelf", "highshelf", "highpass", "lowpass", "notch" };
+    static_assert(SPA_N_ELEMENTS(types) == SHAPES);
     char copy[BAND_BYTES];
     if (strlen(bands) >= sizeof copy || strpbrk(bands, "\"\\\r\n")) return false;
     char *rest = strcpy(copy, bands);

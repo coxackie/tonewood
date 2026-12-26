@@ -7,7 +7,8 @@
 enum { MAX_BANDS = 32, GRAPHIC_BANDS = 10 };
 
 enum shape { PEAK, LOW_SHELF, HIGH_SHELF, HIGH_PASS, LOW_PASS, NOTCH, SHAPES };
-static const char *const band_kinds[SHAPES] = { "pk", "ls", "hs", "hp", "lp", "no" };
+static const char *const band_kinds[] = { "pk", "ls", "hs", "hp", "lp", "no" };
+static_assert(sizeof band_kinds / sizeof *band_kinds == SHAPES);
 #define PASS_Q "0.70710678"
 
 static inline enum shape band_shape(const char *kind)
