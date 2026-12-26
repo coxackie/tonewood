@@ -477,7 +477,7 @@ bool preset_matches(const struct chain *c)
         base.enabled != c->enabled || base.trim != c->trim || base.preamp_db != c->preamp_db ||
         base.ir_mix != c->ir_mix || !spa_streq(base.bands, c->bands) ||
         base.graphic_enabled != c->graphic_enabled || base.curve != c->curve ||
-        base.warmth_enabled != c->warmth_enabled || base.warmth_db != c->warmth_db ||
+        base.warmth_enabled != c->warmth_enabled || selected_warmth(&base) != selected_warmth(c) ||
         (!c->curve && (base.graphic_preamp_db != c->graphic_preamp_db || !spa_streq(base.graphic_bands, c->graphic_bands))) ||
         selected_crossfeed(&base) != selected_crossfeed(c) || selected_ceiling(&base) != selected_ceiling(c) ||
         selected_bass(&base) != selected_bass(c) || selected_compression(&base) != selected_compression(c) ||

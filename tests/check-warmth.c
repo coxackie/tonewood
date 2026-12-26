@@ -176,9 +176,14 @@ static void presets(void)
     Session s = session(48000);
     g_autofree char *route = activate();
     apply(route, "save", "Dry");
+    apply(route, "warmth", "on");
+    selected(true, "6", "preset_modified", "1");
+    apply(route, "warmth", "off");
+    selected(false, "6", "preset_modified", "0");
     apply(route, "warmth", "0");
     selected(true, "0", NULL, NULL);
     apply(route, "warmth", "off");
+    selected(false, "0", "preset_modified", "1");
     reject(NULL, route, "recall");
     apply(route, "save", "Zero");
     apply(route, "warmth", "-3");
