@@ -27,8 +27,9 @@ int main(int argc, char **argv)
     Session s = session(48000);
     pid_t shell = START("gnome-shell", "--headless", "--no-x11", "--virtual-monitor", "800x600");
     WAIT(18, !access("result", F_OK) || waitpid(shell, NULL, WNOHANG) == shell);
-    g_autofree char *result = read_text("result"), *status = ctl("status");
+    g_autofree char *result = read_text("result");
     EQ(result, "pass");
+    g_autofree char *status = ctl("status");
     EQ(status, "inactive");
     stop(shell);
     g_autofree char *log = read_text("session.log");

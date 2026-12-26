@@ -130,10 +130,7 @@ export default class extends Panel {
         check(token.split(':').length === 3 && this._bypass.sensitive, 'invalid Follow binding');
         check(this._icon.gicon.equal(this._wave) && this._icon.opacity === 255, 'active icon contrast');
         this._button.menu.close();
-        this._state.token = `${this._state.route}:0`;
-        this._bypass.toggle();
-        await settled();
-        check(!(await read()).bypass && this._state.token === token, 'stale menu edit followed new binding');
+
         middle.emit('recognize');
         await settled();
         check((await read()).bypass && this._bypass.state && !this._button.menu.isOpen, 'middle click bypass');
@@ -141,12 +138,37 @@ export default class extends Panel {
         await until(() => !this._timer && !this._busy, 'did not settle after bypass');
         await run(dir, token, 'restore');
         await until(() => !this._bypass.state && !this._busy, 'missed external restore');
-        this._bypass.toggle();
-        await settled();
-        check((await read()).bypass, 'menu bypass');
-        middle.emit('recognize');
-        await settled();
-        check(!(await read()).bypass, 'middle click restore');
+        for (const [action, click] of [
+            ['menu', () => this._bypass.toggle()],
+            ['middle click', () => middle.emit('recognize')],
+        ]) {
+            for (const bypass of [false, true]) {
+                const command = bypass ? 'restore' : 'bypass';
+                const snapshot = await run(dir, 'snapshot');
+                await settled();
+                const writes = probe.writes.length;
+                // Seed only the display. After A → B → A only the generation differs.
+                for (const [field, displayed] of [
+                    ['binding', snapshot.replace(`binding\t${token}`, `binding\t${this._state.route}:0`)],
+                    ['bypass', snapshot.replace(`bypass\t${Number(bypass)}`, `bypass\t${Number(!bypass)}`)],
+                ]) {
+                    probe.snapshot = displayed;
+                    await this._update();
+                    probe.snapshot = null;
+                    click();
+                    await settled();
+                    check(probe.writes.length === writes && this._state?.token === token &&
+                        this._state.bypass === bypass && this._bypass.state === bypass,
+                        `${action} ${command} did not discard stale ${field} and refresh`);
+                }
+                check((await read()).bypass === bypass, `stale ${action} changed bypass`);
+                await settled();
+                click();
+                await settled();
+                check(probe.writes.length === writes + 1 && probe.writes[writes] === `${token} ${command}` &&
+                    (await read()).bypass === !bypass, `${action} ${command}`);
+            }
+        }
         await until(() => !this._timer && !this._busy, 'did not settle after restore');
         const writes = probe.writes.length;
         probe.fail = true;
@@ -157,6 +179,10 @@ export default class extends Panel {
         check(probe.writes.length === writes, 'acted without a fresh snapshot');
         check(errors.length === 1 && errors[0] === 'Could not read the current audio state.', 'persistent read error');
         probe.fail = false;
+        middle.emit('recognize');
+        await settled();
+        check(probe.writes.length === writes && this._state?.token === token && !this._state.bypass,
+            'middle click without displayed state should only refresh');
         this.disable();
         check((await read()).token === token, 'extension removal changed the route');
         super.enable();

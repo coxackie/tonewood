@@ -164,8 +164,8 @@ export default class extends Extension {
             let args;
             if (action === 'engine' && state.route === this._state?.route)
                 args = state.active ? [state.route, 'deactivate'] : ['follow'];
-            if (state.token && (action === 'middle' || (action === 'bypass' &&
-                state.token === this._state?.token && state.bypass === this._state.bypass)))
+            if ((action === 'bypass' || action === 'middle') && state.token &&
+                state.token === this._state?.token && state.bypass === this._state.bypass)
                 args = [state.token, state.bypass ? 'restore' : 'bypass'];
             if (args) {
                 state = null;
