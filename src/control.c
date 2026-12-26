@@ -1450,7 +1450,7 @@ int main(int argc, char **argv)
     if (argc == 2 && spa_streq(argv[1], "graphic-presets"))
         return list_graphic_presets() ? EXIT_SUCCESS : EXIT_FAILURE;
     if (argc == 2 && spa_streq(argv[1], "presets"))
-        return list_presets("") ? EXIT_SUCCESS : EXIT_FAILURE;
+        return list_presets("") && !fflush(stdout) && !ferror(stdout) ? EXIT_SUCCESS : EXIT_FAILURE;
     struct session s = {.pidfd = -1, .lock = -1, .notify_fd = -1, .snapshot = argc == 2 && spa_streq(argv[1], "snapshot")};
     if (argc == 2 && spa_streq(argv[1], "--service-follow")) {
         s.notify_fd = service_launcher();

@@ -364,6 +364,7 @@ static void profiles(void)
     assert(g_file_test(RUNTIME, G_FILE_TEST_IS_DIR));
     g_autofree char *names = ctl("presets");
     assert(!strcmp(names, NAME "\n" DISABLED) || !strcmp(names, DISABLED "\n" NAME));
+    assert(finish(start_cmd(NULL, "/dev/full", ARGS(controller, "presets")), 5) == 1);
 
     s = session(44100);
     g_autofree char *second = activate();
