@@ -1766,24 +1766,38 @@ static void optional_snapshots(struct view *v)
         g_assert_true(gtk_widget_is_sensitive(widget(v, "ir")));
         g_assert_false(gtk_widget_get_visible(widget(v, "mix-row")));
     }
-    const char *states[] = { "pending", "ready", "failed" };
+    const char *follow = "version\t1\nroute\t1:2\nmode\tfollow\nrate\t0\ncheck\tunavailable\n";
+    const struct { const char *state, *target; gboolean restart; } states[] = {
+        {"pending", "1:3", TRUE}, {"ready", "1:3", TRUE}, {"failed", "1:3", TRUE},
+        {"pending", "", TRUE}, {"pending", "1:3", FALSE}, {"pending", "", FALSE},
+    };
     for (unsigned i = 0; i < G_N_ELEMENTS(states); i++) {
-        g_autofree char *text = g_strdup_printf("version\t1\nroute\t1:2\ntarget\t1:3\nmode\tfollow\nrate\t0\n"
-            "check\tunavailable\nrecovery\t1\nrestart_required\t1\nbinding\t1:2:4\nfollow\t%s\n", states[i]);
+        gboolean restart = states[i].restart;
+        g_autofree char *text = g_strdup_printf("%sfollow\t%s\ntarget\t%s\nbinding\t1:2:4\nrecovery\t1\n%s",
+            follow, states[i].state, states[i].target, restart ? "restart_required\t1\n" : "");
         v->pending = g_strdup("snapshot");
         busy(v, TRUE);
         finished(v, text, NULL);
         AdwBanner *banner = ADW_BANNER(widget(v, "recovery"));
         category(v, i == 0 ? "tone" : i == 1 ? "spatial" : "levels");
         check_badges(v, 0, 0, 0);
-        g_assert_true(adw_banner_get_revealed(banner));
-        g_assert_false(gtk_widget_is_sensitive(widget(v, "bypass")));
-        g_assert_nonnull(strstr(adw_banner_get_title(banner), "restart"));
-        g_assert_true(adw_switch_row_get_active(ADW_SWITCH_ROW(widget(v, "route"))));
-        g_assert_true(gtk_widget_is_sensitive(widget(v, "route")));
-        g_assert_false(gtk_widget_is_sensitive(widget(v, "effects")) || available(v, "restore"));
-        const char *subtitle = adw_action_row_get_subtitle(ADW_ACTION_ROW(widget(v, "route")));
-        g_assert_nonnull(strstr(subtitle, "Engine restart required"));
+        check_switch(v, "System Output", TRUE);
+        g_assert_cmpstr(field(v->state, "route"), ==, "1:2");
+        g_assert_cmpint(adw_banner_get_revealed(banner), ==, restart);
+        if (restart) g_assert_nonnull(strstr(adw_banner_get_title(banner), "restart"));
+        g_assert_nonnull(strstr(output_text(v), restart ? "Engine restart required" : "Settings unavailable"));
+        g_assert_false(gtk_widget_is_sensitive(widget(v, "bypass")) || gtk_widget_is_sensitive(widget(v, "effects")));
+        g_assert_false(available(v, "restore") || available(v, "verify") || available(v, "save") || available(v, "bypass"));
+    }
+    const char *invalid[] = {
+        "binding\t1:2:4\nrecovery\t1\nrestart_required\t1\n",
+        "binding\t1:2:4\nrecovery\t1\ntarget\tbad\n",
+        "binding\t1:9:4\nrecovery\t1\ntarget\t\n",
+        "binding\t1:2:4\nrecovery\t0\ntarget\t1:3\n",
+    };
+    for (unsigned i = 0; i < G_N_ELEMENTS(invalid); i++) {
+        g_autofree char *text = g_strconcat(follow, "follow\tpending\n", invalid[i], NULL);
+        g_assert_null(parse_snapshot(text));
     }
     invoke(v, "refresh", NULL);
     settle(v);

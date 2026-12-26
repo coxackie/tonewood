@@ -91,14 +91,15 @@ static gboolean complete(struct snapshot *s)
 {
     if (!g_str_equal(field(s, "version"), "1"))
         return FALSE;
-    const char *route = field(s, "route"), *target = field(s, "target");
+    const char *route = field(s, "route"), *target = g_hash_table_lookup(s->fields, "target");
     if (g_str_equal(route, "inactive"))
         return TRUE;
     const char *mode = field(s, "mode"), *check = field(s, "check");
-    if (!token(route) || !*mode || !*field(s, "rate"))
+    if (!token(route) || !target || !*mode || !*field(s, "rate"))
         return FALSE;
-    gboolean restart = g_str_equal(field(s, "restart_required"), "1");
-    if (restart && (!g_str_equal(check, "unavailable") || !g_str_equal(field(s, "recovery"), "1")))
+    gboolean restart = enabled(s, "restart_required");
+    gboolean missing = g_str_equal(check, "unavailable") && enabled(s, "recovery");
+    if (restart && !missing)
         return FALSE;
     if (g_str_equal(mode, "follow")) {
         const char *state = field(s, "follow"), *binding = field(s, "binding");
@@ -106,17 +107,20 @@ static gboolean complete(struct snapshot *s)
             "waiting", "unsupported", "conflict", "failed", "switching", "verifying", "linking", NULL
         };
         if (g_strv_contains(unavailable, state))
-            return (!*target || token(target)) && g_str_equal(check, "unavailable") &&
-                   g_str_equal(field(s, "recovery"), "1");
+            return missing && (!*target || token(target));
         size_t n = strlen(route);
         if (!g_str_has_prefix(binding, route) || binding[n] != ':' || !digits(binding + n + 1))
             return FALSE;
+        /* The sink can start before Follow leaves pending. Only the route remains usable. */
+        gboolean pending = g_str_equal(state, "pending");
+        if (pending && missing)
+            return !*target || token(target);
         if (restart)
-            return token(target) && (g_str_equal(state, "ready") || g_str_equal(state, "pending"));
-        if (!g_str_equal(state, "ready") && !(g_str_equal(state, "pending") && g_str_equal(check, "pending")))
+            return token(target) && g_str_equal(state, "ready");
+        if (!g_str_equal(state, "ready") && !(pending && g_str_equal(check, "pending")))
             return FALSE;
-    } else if (g_str_equal(check, "unavailable")) {
-        return token(target) && g_str_equal(field(s, "recovery"), "1");
+    } else if (missing) {
+        return token(target);
     }
     if (!token(target))
         return FALSE;
