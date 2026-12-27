@@ -104,7 +104,7 @@ Use **Actions → Native packages → Run workflow** to rehearse a build without
 creating a release. Download the `native` artifact within seven days, extract
 it and run `sha256sum -c SHA256SUMS`.
 
-After approval, push a new tag matching `VERSION` exactly (e.g. `0.1.0`).
+After approval, push a new tag matching `VERSION` exactly (e.g. `0.1.1`).
 The Native packages workflow rebuilds from the tag, checks clean installs in
 fresh containers and creates a **draft release** with the source archive,
 six x86-64 packages and `SHA256SUMS`. Review those assets and complete the
@@ -131,8 +131,8 @@ distribution reaches end of support.
 In a clean, full checkout run `make package-inputs`. This runs `make dist` and
 renders the public recipes under `build/packaging/`. `VERSION` and `PKGREL` come
 from the Makefile. The changelog date uses `SOURCE_DATE_EPOCH` or the latest
-commit time. The release tag must match `VERSION` exactly, e.g. `0.1.0`.
-Attach the exact `tonewood-0.1.0.tar.gz` from `make dist`, not GitHub’s automatic
+commit time. The release tag must match `VERSION` exactly, e.g. `0.1.1`.
+Attach the exact `tonewood-0.1.1.tar.gz` from `make dist`, not GitHub’s automatic
 source download.
 
 Give each isolated builder a fresh copy of the archive and generated directory.
@@ -146,8 +146,8 @@ Install the recipe’s build dependencies in the disposable builder only.
   generate `.SRCINFO` with `makepkg --printsrcinfo`.
 - **Fedora 45:** run `rpmbuild -bb --define "_sourcedir $PWD" packaging/fedora/tonewood.spec`.
 - **Ubuntu 26.10:** extract the archive, copy `packaging/debian/` to
-  `tonewood-0.1.0/debian/` and run `dpkg-buildpackage -b -us -uc -j2` inside
-  `tonewood-0.1.0/`.
+  `tonewood-0.1.1/debian/` and run `dpkg-buildpackage -b -us -uc -j2` inside
+  `tonewood-0.1.1/`.
 
 Keep generated files out of Git. Never start, enable or restart audio services
 from package scripts. Use the full checkout, not the production archive, for tests.

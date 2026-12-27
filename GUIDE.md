@@ -214,7 +214,7 @@ See [known limitations](ROADMAP.md#known-limitations) and [how to report a probl
 | Ubuntu | 26.10 | Isolated tests |
 
 **Stock Ubuntu 26.04 LTS is unsupported.** Its PipeWire 1.6.2 and WirePlumber
-0.5.13 are both below the [0.1.0 beta](CHANGELOG.md) minimums. For other
+0.5.13 are both below the [0.1.1 beta](CHANGELOG.md) minimums. For other
 distributions and derivatives, check the versions and modules below. They can
 differ from those shipped by the parent distribution.
 

@@ -2,7 +2,7 @@
 
 [First run](#first-run) · [User guide](../GUIDE.md) · [Command line](../CONTROL.md)
 
-## Packages for the 0.1.0 beta
+## Packages for the 0.1.1 beta
 
 Check [GitHub Releases](https://github.com/coxackie/tonewood/releases) for
 x86-64 packages. If your distribution isn’t listed, check the
@@ -77,7 +77,9 @@ does not start or stop the engine.
   open the GTK client. Switching off also deactivates an existing fixed route.
 - **Middle-click** to bypass or restore effects, not to stop the engine.
   An arrow through the waveform means bypass. **Volume can rise** because
-  bypass skips Input Gain and the limiter too.
+  bypass skips Input Gain and the limiter too. Pause playback before switching
+  multiple effects. The optional [bypass guard](../CONTROL.md#bypass-guard)
+  also applies to this shortcut.
 - A dimmed waveform can indicate inactivity or a missing output. Open the menu
   for details. Bypass is unavailable during a switch. The indicator stays
   hidden if the engine or controller is missing.

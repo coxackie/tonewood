@@ -316,7 +316,7 @@ an `output` record and `ROUTE` from `route` or successful activation.
 
 | Arguments | Behaviour on success |
 | --- | --- |
-| `--version` | Print the release version (e.g. `tonewoodctl 0.1.0` for the public beta) without `XDG_RUNTIME_DIR` or a PipeWire server. |
+| `--version` | Print the release version (e.g. `tonewoodctl 0.1.1` for the public beta) without `XDG_RUNTIME_DIR` or a PipeWire server. |
 | `list` | One `DESTINATION<TAB>node.name` line per output. Use `snapshot` for display labels. |
 | `presets` | One name per line, offline without PipeWire. Missing directory means empty; inaccessible storage can fail. |
 | `graphic-presets` | List the eight [built-in graphic presets](#built-in-graphic-presets) offline. One `ID<TAB>BANDS` record per line. |
@@ -750,9 +750,9 @@ not direct file edits. See the [text import example](#parametric-eq).
 
 ## Package updates
 
-The 0.1.0 beta uses private engine protocol `0.8`. The first stable release
-will use `1`. Use `snapshot`, not `--version`, to check whether the running
-engine needs a restart.
+The 0.1.0 and 0.1.1 betas use private engine protocol `0.8`. The first
+stable release will use `1`. Use `snapshot`, not `--version`, to check
+whether the running engine needs a restart.
 
 For routes launched with `tonewoodctl` (including GTK and the optional user
 service), compatible package replacements at the same location need no restart.

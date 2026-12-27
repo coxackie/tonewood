@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 DISPLAY_NAME := Tonewood
-VERSION := 0.1.0
+VERSION := 0.1.1
 # Use 1 for the first stable release. Otherwise bump only for incompatible
 # engine/controller, graph, private plugin or storage changes (see ARCHITECTURE.md).
 ENGINE_PROTOCOL := 0.8

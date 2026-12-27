@@ -47,7 +47,7 @@ check the output or bypass effects without opening the window.
 ## Install
 
 Check [GitHub Releases](https://github.com/coxackie/tonewood/releases) for the
-**0.1.0 public beta**. Choose the [x86-64 packages](packaging/README.md)
+**0.1.1 public beta**. Choose the [x86-64 packages](packaging/README.md)
 for your distribution or [build from source](#build-from-source).
 
 | Distribution | Installation options |
