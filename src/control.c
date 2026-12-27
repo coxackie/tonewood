@@ -926,8 +926,15 @@ static bool apply(struct session *s, const struct graphs *g, unsigned changed)
         while (left) {
             unsigned batch = (left & installs) ? left & -left : left;
             done |= batch;
-            if (!apply_batch(s, g, batch) || !s->unlocked ||
-                (s->running && (s->observed & done) != (installs & done)))
+            bool idle_handoff = s->helper && !s->running;
+            if (!apply_batch(s, g, batch) || !s->unlocked)
+                return false;
+            /* RUNNING can arrive in the same dispatch as an idle Props reply.
+             * Refresh missing controls while detached; never replay the install. */
+            if (idle_handoff && s->running && (installs & done & ~s->observed) &&
+                (!apply_batch(s, g, 0) || !s->unlocked || !s->running))
+                return false;
+            if (s->running && (s->observed & done) != (installs & done))
                 return false;
             left &= ~batch;
         }

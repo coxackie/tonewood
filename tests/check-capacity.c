@@ -272,6 +272,40 @@ static char *binding(const char *state, int i)
     return g_strdup(field(s, "binding"));
 }
 
+static void activation(void)
+{
+    g_autofree char *seed = ctl("follow");
+    g_autofree char *key = binding("pending", 0);
+    apply(key, "trim", ".25");
+    apply(seed, "deactivate");
+    assert(!unlink(TRACE));
+
+    const char *cases[] = { "START_DURING_TRIM=installed", "START_DURING_TRIM=missing" };
+    for (size_t i = 0; i < G_N_ELEMENTS(cases); ++i) {
+        g_autofree char *route = control(ARGS("env", cases[i], controller, "follow"), 0, NULL);
+        WAIT(3, !access("idle-trim", F_OK));
+        assert(!unlink("idle-trim"));
+        if (!i) {
+            measure(48000, EFFECT, true, .25);
+            snapshot_free(observed("pending", targets[0], NULL));
+        } else {
+            pid_t play = play_stream(PLAY, NULL, NULL);
+            g_autoptr(Snapshot) failed = observed("failed", targets[0], NULL);
+            EQ(field(failed, "recovery"), "1");
+            g_autoptr(Json) g = graph();
+            assert(!links(g, OUT, NULL) && !access(CANDIDATE, F_OK));
+            assert(access(SELECTION, F_OK) && errno == ENOENT);
+            stop(play);
+        }
+        Trace t = updates();
+        assert(t.count >= 2 && t.mask[0] == 4 && !t.mask[1]);
+        if (i) assert(t.count == 2);
+        for (unsigned j = 1; j < t.count; j++) assert(!(t.mask[j] & 4));
+        apply(route, "deactivate");
+    }
+    puts("Playback during idle trim readback: gain verified downstream; missing gain stayed detached");
+}
+
 static void same_path(int i, Path original)
 {
     Path current = active_path(i ? SPARE : SINK, true);
@@ -384,6 +418,7 @@ int main(void)
     g_autoptr(Json) g = graph();
     for (int i = 0; i < 2; ++i)
         snprintf(targets[i], sizeof targets[i], "%u:%" G_GINT64_FORMAT, cookie(g), sinks[i].serial);
+    activation();
     assert(!setenv("XDG_CONFIG_HOME", "/tmp/config", 1));
     assert(!setenv("XDG_DATA_HOME", "/tmp/share", 1));
     g_autofree char *route = ctl("follow");

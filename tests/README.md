@@ -87,7 +87,7 @@ sh tests/run-isolated reliability --clocks --sustained
 | [profiles](check-profiles.c) | AutoEq import, frequency response, malformed inputs and private preset files. |
 | [storage](check-storage.c) | Preset edits, impulse copies, checkpoint persistence, resume, unsafe paths and failed saves. |
 | [transitions](check-transitions.c) | Live gain ramps, bypass, interrupted edits, missing profiler and explicit recovery. |
-| [capacity](check-capacity.c) | Eight simultaneous graphs, update order, partial failures, restore and output changes. |
+| [capacity](check-capacity.c) | Eight simultaneous graphs, update order, partial failures, restore and output changes. Start playback during an idle control read and check downstream gain or detachment if gain is missing. |
 | [handoff](check-handoff.c) | Clean SIGTERM and direct routing without MPRIS Pause on deactivation; sink loss must pause. Not a continuity test. |
 | [applications](check-applications.c) | Missing and staged WirePlumber policy, app identity, exclusions, explicit targets, persistence and offline removal. |
 | [upgrade](check-upgrade.c) | Replace running binaries and plugins. Check continuity, ownership, protocol mismatch, blocked edits, explicit deactivation and relaunch. |

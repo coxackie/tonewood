@@ -85,6 +85,9 @@ or switching. A failed save does not undo a live edit.
    lock. No checkpoint means dry; unreadable settings or a broken IR fail the switch.
    Copy the IR privately, stage `selection.next` and apply all slots. Wait for
    adapter `Props` changes; a core sync alone does not confirm installation.
+   If playback starts during a batch and expected controls are missing, refresh
+   the controls once while detached. Never replay the installation or continue
+   with an unconfirmed running batch.
 3. **Verify while detached.** During playback require matching refreshed controls
    and a [completed sink cycle](../src/transition.c) at 44.1 or 48 kHz via the
    profiler. Pause invalidates progress. Publish an accepted selection by rename
