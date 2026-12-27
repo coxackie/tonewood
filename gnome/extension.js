@@ -173,7 +173,9 @@ export default class extends Extension {
                     await run(libdir, ...args);
                 } catch {
                     if (this._button === button)
-                        Main.notifyError(name, 'Change not confirmed. Check the output and settings.');
+                        Main.notifyError(name, action === 'engine'
+                            ? 'Change not confirmed. Check the output and settings.'
+                            : 'Bypass change not confirmed. Pause playback and check the output.');
                 }
                 if (this._button === button)
                     state = parseSnapshot(await run(libdir, 'snapshot'));

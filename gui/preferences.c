@@ -11,14 +11,21 @@ static const char *const accents[] = {
     "system", "blue", "teal", "green", "yellow", "orange", "red", "pink", "purple", "slate", NULL
 };
 
+struct switch_setting {
+    GtkWindow *window;
+    AdwSwitchRow *row;
+    const char *name, *subtitle, *unavailable, *failure;
+    const char *pending;
+    gboolean reload;
+};
+
 struct preferences {
     AdwStyleManager *manager;
     GtkCssProvider *css;
     guint style, accent;
     AdwPreferencesDialog *dialog;
     AdwComboRow *style_row, *accent_row;
-    AdwSwitchRow *login;
-    const char *login_command;
+    struct switch_setting login, guard;
 };
 
 static guint choice(GKeyFile *file, const char *key, const char *const *names)
@@ -131,56 +138,71 @@ static void setup_row(AdwComboRow *row, const char *const *names, guint selected
     g_signal_connect(row, "notify::selected", G_CALLBACK(changed), p);
 }
 
-static void request_login(GtkWindow *window, const char *command);
+static void request_setting(struct switch_setting *s, const char *command);
 
-static void show_login(struct preferences *p, const char *state)
+static void show_setting(struct switch_setting *s, const char *state)
 {
     gboolean enabled = !g_strcmp0(state, "enabled\n");
     gboolean available = enabled || !g_strcmp0(state, "disabled\n");
-    adw_switch_row_set_active(p->login, enabled);
-    adw_action_row_set_subtitle(ADW_ACTION_ROW(p->login), available ?
-        "Automatically process audio through the system output when you sign in." :
-        "Requires the installed service and a systemd user session.");
-    gtk_widget_set_sensitive(GTK_WIDGET(p->login), available);
-    p->login_command = NULL;
+    gboolean failed = !g_str_equal(s->pending, "status") &&
+                      (!available || enabled != g_str_equal(s->pending, "enable"));
+    s->pending = NULL;
+    if (failed) {
+        struct preferences *p = g_object_get_data(G_OBJECT(s->window), "preferences");
+        adw_preferences_dialog_add_toast(p->dialog, adw_toast_new(s->failure));
+    }
+    /* Reopen and unconfirmed writes both need a fresh read, never a replay. */
+    if (failed || s->reload) {
+        s->reload = FALSE;
+        request_setting(s, "status");
+        return;
+    }
+    adw_switch_row_set_active(s->row, enabled);
+    adw_action_row_set_subtitle(ADW_ACTION_ROW(s->row), available ? s->subtitle : s->unavailable);
+    gtk_widget_set_sensitive(GTK_WIDGET(s->row), available);
 }
 
-static void login_done(GObject *source, GAsyncResult *result, gpointer data)
+static void setting_done(GObject *source, GAsyncResult *result, gpointer data)
 {
-    g_autoptr(GtkWindow) window = data;
-    struct preferences *p = g_object_get_data(G_OBJECT(window), "preferences");
+    struct switch_setting *s = data;
+    g_autoptr(GtkWindow) window = s->window;
     GSubprocess *process = G_SUBPROCESS(source);
     g_autofree char *out = NULL;
     gboolean ok = g_subprocess_communicate_utf8_finish(process, result, &out, NULL, NULL) &&
                   g_subprocess_get_successful(process);
-    if (!gtk_window_get_application(window)) return;
-    if (!ok && !g_str_equal(p->login_command, "status")) {
-        /* A failed confirmation does not tell us whether the write took effect. */
-        adw_preferences_dialog_add_toast(p->dialog, adw_toast_new("Could not confirm the login setting"));
-        p->login_command = NULL;
-        request_login(window, "status");
-    } else
-        show_login(p, ok ? out : NULL);
+    if (gtk_window_get_application(window))
+        show_setting(s, ok ? out : NULL);
 }
 
-static void request_login(GtkWindow *window, const char *command)
+static void request_setting(struct switch_setting *s, const char *command)
 {
-    struct preferences *p = g_object_get_data(G_OBJECT(window), "preferences");
-    if (p->login_command) return;
-    p->login_command = command;
-    gtk_widget_set_sensitive(GTK_WIDGET(p->login), FALSE);
-    g_autoptr(GSubprocess) process = start_controller("autostart", command, NULL, NULL, NULL);
-    if (process)
-        g_subprocess_communicate_utf8_async(process, NULL, NULL, login_done, g_object_ref(window));
-    else
-        show_login(p, NULL);
+    if (s->pending) {
+        s->reload = TRUE;
+        return;
+    }
+    s->pending = command;
+    gtk_widget_set_sensitive(GTK_WIDGET(s->row), FALSE);
+    g_autoptr(GSubprocess) process = start_controller(s->name, command, NULL, NULL, NULL);
+    if (process) {
+        g_object_ref(s->window); /* Owns the setting until setting_done. */
+        g_subprocess_communicate_utf8_async(process, NULL, NULL, setting_done, s);
+    } else
+        show_setting(s, NULL);
 }
 
-static void login_changed(AdwSwitchRow *row, GParamSpec *property, GtkWindow *window)
+static void setting_changed(AdwSwitchRow *row, GParamSpec *property, struct switch_setting *s)
 {
     (void)property;
     if (gtk_widget_get_sensitive(GTK_WIDGET(row)))
-        request_login(window, adw_switch_row_get_active(row) ? "enable" : "disable");
+        request_setting(s, adw_switch_row_get_active(row) ? "enable" : "disable");
+}
+
+static void setup_switch(GtkBuilder *ui, GtkWindow *window, struct switch_setting *s, const char *name,
+                         const char *subtitle, const char *unavailable, const char *failure)
+{
+    *s = (struct switch_setting){ .window = window, .row = ADW_SWITCH_ROW(gtk_builder_get_object(ui, name)),
+        .name = name, .subtitle = subtitle, .unavailable = unavailable, .failure = failure };
+    g_signal_connect(s->row, "notify::active", G_CALLBACK(setting_changed), s);
 }
 
 void preferences_show(GtkWindow *window)
@@ -196,11 +218,17 @@ void preferences_show(GtkWindow *window)
         adw_combo_row_set_factory(p->accent_row, factory);
         setup_row(p->style_row, styles, p->style, p);
         setup_row(p->accent_row, accents, p->accent, p);
-        p->login = ADW_SWITCH_ROW(gtk_builder_get_object(ui, "autostart"));
-        g_signal_connect_object(p->login, "notify::active", G_CALLBACK(login_changed), window, 0);
+        setup_switch(ui, window, &p->login, "autostart",
+            "Automatically process audio through the system output when you sign in.",
+            "Requires the installed service and a systemd user session.", "Could not confirm the login setting");
+        setup_switch(ui, window, &p->guard, "bypass-guard",
+            "Pause all audio before you bypass or restore multiple effects to reduce volume spikes.",
+            "Could not read the bypass guard setting. Reopen Preferences to try again.",
+            "Could not confirm the bypass guard setting");
         applications_setup(ui);
     }
-    request_login(window, "status");
+    request_setting(&p->login, "status");
+    request_setting(&p->guard, "status");
     adw_dialog_present(ADW_DIALOG(p->dialog), GTK_WIDGET(window));
 }
 

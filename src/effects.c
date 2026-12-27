@@ -475,17 +475,22 @@ int submit(struct pw_node *node, const struct graphs *graphs, unsigned changed)
         spa_pod_builder_float(&b, graphs->warmth_mix);
         changed = 0;
     }
-    for (unsigned slot = 0; slot < GRAPH_SLOTS; slot++) {
-        unsigned i = stage_at_slot[slot];
-        if (!(changed & (1u << i)))
-            continue;
-        char key[64];
-        snprintf(key, sizeof key, "audioconvert.filter-graph.%u", slot);
-        spa_pod_builder_string(&b, key);
-        if (*graphs->text[i])
-            spa_pod_builder_string(&b, graphs->text[i]);
-        else
-            spa_pod_builder_none(&b);
+    /* Only clears are batched. PipeWire can process between keys in one
+     * request, so remove processing first and the output limiter last. */
+    unsigned groups[] = { changed & ~PROTECTION, changed & (1u << TRIM), changed & (1u << LIMITER) };
+    for (unsigned group = 0; group < SPA_N_ELEMENTS(groups); group++) {
+        for (unsigned slot = 0; slot < GRAPH_SLOTS; slot++) {
+            unsigned i = stage_at_slot[slot];
+            if (!(groups[group] & (1u << i)))
+                continue;
+            char key[64];
+            snprintf(key, sizeof key, "audioconvert.filter-graph.%u", slot);
+            spa_pod_builder_string(&b, key);
+            if (*graphs->text[i])
+                spa_pod_builder_string(&b, graphs->text[i]);
+            else
+                spa_pod_builder_none(&b);
+        }
     }
     spa_pod_builder_pop(&b, &params);
     struct spa_pod *pod = spa_pod_builder_pop(&b, &props);

@@ -1,5 +1,6 @@
 /* Live trim and master switches, interrupted edits and publication failures. */
 #include "eq.h"
+#include <sys/inotify.h>
 #include <sys/wait.h>
 
 #define SELECTION RUNTIME "/selection"
@@ -292,6 +293,166 @@ static void same_runtime(GHashTable *before)
     }
 }
 
+static void guard(const char *action, const char *expected)
+{
+    g_autofree char *reply = RUN(controller, "bypass-guard", action);
+    EQ(reply, expected);
+}
+
+/* Wait for downstream frames, not a command-duration estimate. Check a settled
+ * block, or every frame since the previous block when no change is allowed. */
+static size_t steady_dc(double gain, size_t first)
+{
+    struct stat st;
+    assert(!stat("out.raw", &st));
+    size_t end = st.st_size / sizeof(Frame) + WINDOW;
+    WAIT(3, !stat("out.raw", &st) && st.st_size / sizeof(Frame) >= end);
+    size_t n;
+    g_autofree Frame *samples = recording(&n);
+    assert(first < end && end <= n);
+    for (size_t i = first ? first : end - 1024; i < end; i++)
+        if (fabs(samples[i].l - dc.l * gain) > TOLERANCE || fabs(samples[i].r - dc.r * gain) > TOLERANCE)
+            g_error("Frame %zu: expected gain %g, got %g/%g", i, gain, samples[i].l, samples[i].r);
+    return end;
+}
+
+static void refused(const char *key, bool bypassed, double gain)
+{
+    g_autoptr(GHashTable) before = runtime_files();
+    g_autofree char *checkpoint = one_file("/tmp/.config/tonewood/outputs/*/last.conf");
+    g_autofree char *dir = g_path_get_dirname(checkpoint);
+    /* A stage followed by cleanup or an identical re-publication must fail too. */
+    int fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    unsigned writes = IN_CREATE | IN_DELETE | IN_MOVE | IN_MODIFY;
+    assert(fd >= 0 && inotify_add_watch(fd, RUNTIME, writes) >= 0 && inotify_add_watch(fd, dir, writes) >= 0);
+    size_t first = steady_dc(gain, 0);
+    if (!bypassed) reject("pause playback", key, "bypass");
+    reject("pause playback", key, "restore");
+    steady_dc(gain, first);
+    char events[4096];
+    assert(read(fd, events, sizeof events) < 0 && errno == EAGAIN && !close(fd));
+    same_runtime(before);
+    expect("bypass", bypassed ? "1" : "0");
+}
+
+static Playback guard_play(int rate, bool follow, const char *key, int mask)
+{
+    Playback p = playback(rate, EFFECT, true, NULL);
+    if (follow) snapshot_free(observed("ready", NULL, NULL));
+    matched(key, mask, "verify");
+    return p;
+}
+
+static void guard_pause(Playback p, bool follow, const char *key, const char *action)
+{
+    g_autofree char *path = live_path(EFFECT, p.rate);
+    EQ(path, p.path);
+    g_free(p.path);
+    stop(p.recorder);
+    stop(p.player);
+    if (follow) snapshot_free(observed("pending", NULL, NULL));
+    else WAIT(3, is_routed());
+    if (action) {
+        g_autofree char *report = ctl(key, action);
+        assert(strstr(report, "check=pending"));
+        no_candidate();
+    }
+}
+
+static void guarded_switches(int rate, const char *key, bool follow)
+{
+    const double eq = pow(10., -6. / 20), wet = 1.5 * eq;
+    g_autoptr(Json) original = volumes();
+    guard("status", "enabled\n");
+    Playback p = guard_play(rate, follow, key, 3);
+    refused(key, false, wet);
+    matched(key, 3, "verify");
+    guard_pause(p, follow, key, "bypass");
+
+    p = guard_play(rate, follow, key, 0);
+    refused(key, true, 1);
+    matched(key, 0, "verify");
+    guard_pause(p, follow, key, "restore");
+
+    p = guard_play(rate, follow, key, 3);
+    steady_dc(wet, 0);
+    /* Zero mix retains the IR. Both EQ layers share one graph; trim and limiter
+     * don't count for admission but must disappear and return with that graph. */
+    matched(key, 2, "ir-mix", "0");
+    matched(key, 6, "trim", ".5");
+    matched(key, 38, "limiter", "-1");
+    /* An unsafe preference must not silently grant even a simple live switch. */
+    const char *guard_path = "/tmp/.config/tonewood/bypass-guard";
+    assert(!chmod(guard_path, 0644));
+    refused(key, false, eq / 2);
+    assert(!chmod(guard_path, 0600));
+    matched(key, 0, "bypass");
+    expect("graphic", "1");
+    expect("ir", "1");
+    expect("ir_mix", "0");
+    steady_dc(1, 0);
+    matched(key, 38, "restore");
+    steady_dc(eq / 2, 0);
+
+    /* Kill a reapply before commit: matching controls alone are not sufficient. */
+    interrupt_edit(key, "restore", NULL);
+    g_autofree char *report = control(ARGS(controller, key, "verify"), 1, NULL);
+    assert(strstr(report, "observed=38 unknown=0 check=matched recovery=required"));
+    refused(key, false, eq / 2);
+    expect("recovery", "1");
+    guard_pause(p, follow, key, "restore");
+
+    p = guard_play(rate, follow, key, 38);
+    steady_dc(eq / 2, 0);
+    /* An unrecognised graph is unsafe even when every selected control matches. */
+    change_graph(1, "{\"type\":\"builtin\",\"name\":\"foreign\",\"label\":\"linear\",\"control\":{\"Mult\":0.5}}");
+    refused(key, false, eq / 4);
+    mismatch(key, "observed=38 unknown=1 check=mismatch");
+    change_graph(1, NULL);
+    change_graph(6, NULL);
+    refused(key, false, eq);
+    mismatch(key, "observed=34 unknown=0 check=mismatch");
+    guard("disable", "disabled\n");
+    matched(key, 38, "restore");
+    matched(key, 6, "limiter", "off");
+    matched(key, 2, "trim", "off");
+    matched(key, 3, "ir-mix", "100");
+    matched(key, 0, "bypass");
+    steady_dc(1, 0);
+    matched(key, 3, "restore");
+    steady_dc(wet, 0);
+    same_volumes(original);
+    guard_pause(p, follow, key, NULL);
+    printf("  %d Hz %s: guarded switches, interrupted reapply, lost trim and disabled live recovery passed\n",
+           rate, follow ? "Follow" : "fixed");
+}
+
+static void bypass_guard(int rate)
+{
+    Session s = session(rate);
+    write_dc(20 * rate);
+    guard("status", "disabled\n");
+    g_autofree char *fixed = activate();
+    apply(fixed, "eq", "-6@pk:1000:0:1");
+    apply(fixed, "graphic", "flat");
+    /* The IR alone boosts DC above both dry and the complete chain. */
+    const Tap taps[] = { {24576, 24576}, {24576, 24576} };
+    write_wav(ROOM, rate, taps, G_N_ELEMENTS(taps));
+    apply(fixed, "ir", ROOM);
+    assert(!unlink(ROOM));
+    guard("enable", "enabled\n");
+    guarded_switches(rate, fixed, false);
+    deactivate(fixed);
+
+    /* Follow must recall the same two-graph checkpoint while detached. */
+    guard("enable", "enabled\n");
+    g_autofree char *route = ctl("follow");
+    g_autoptr(Snapshot) idle = observed("pending", NULL, NULL);
+    guarded_switches(rate, field(idle, "binding"), true);
+    deactivate(route);
+    end_session(s);
+}
+
 static const Tap replacement = {8192, 16384};
 
 static void publication(const char *route)
@@ -464,5 +625,7 @@ int main(void)
     lost_progress(true);
     ir_recovery();
     transitions();
+    bypass_guard(44100);
+    bypass_guard(48000);
     return 0;
 }

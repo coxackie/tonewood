@@ -542,6 +542,36 @@ static void interrupted_settings(const char *checkpoint, const char *copies, con
     end_preferences(s);
 }
 
+static void guard_storage(void)
+{
+    const char *file = CONFIG "/bypass-guard";
+    assert(!setenv("XDG_CONFIG_HOME", TRIAL "/config", 1));
+    g_autofree char *initial = RUN(controller, "bypass-guard", "status");
+    EQ(initial, "disabled\n");
+    reject("usage:", "bypass-guard");
+    reject("usage:", "bypass-guard", "on");
+    reject("usage:", "bypass-guard", "enable", "extra");
+    absent(CONFIG);
+    g_autofree char *enabled = RUN(controller, "bypass-guard", "enable");
+    EQ(enabled, "enabled\n");
+    mode(CONFIG, 0700);
+    mode(file, 0600);
+    check_dir(CONFIG, file);
+    g_autoptr(GString) original = contents(file);
+    EQ(original->str, enabled);
+    assert(!rename(file, SETTINGS) && !symlink(SETTINGS, file));
+    reject("could not read", "bypass-guard", "status");
+    reject("could not save", "bypass-guard", "disable");
+    same(SETTINGS, original);
+    assert(!unlink(file) && !rename(SETTINGS, file));
+    write_bytes(file, "disabled\n", sizeof "disabled\n"); /* Embedded NUL. */
+    reject("could not read", "bypass-guard", "status");
+    g_autofree char *disabled = RUN(controller, "bypass-guard", "disable");
+    EQ(disabled, "disabled\n");
+    assert(!unlink(file) && !rmdir(CONFIG) && !unsetenv("XDG_CONFIG_HOME"));
+    puts("  Offline guard: defaults, arguments, private storage, symlink and malformed state passed");
+}
+
 static void preferences(void)
 {
     Session s = preference_session(TRIAL);
@@ -830,6 +860,7 @@ int main(int argc, char **argv)
     assert(argc == 1);
     test_init();
     write_eq_fixtures();
+    guard_storage();
     preferences();
     unsafe_preferences();
     automatic_resume();

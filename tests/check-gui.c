@@ -74,15 +74,17 @@ static void offline(void)
     puts("GTK: offline preferences, swatches, EQ colors, High Contrast, persistence, fallback and save failure passed");
 }
 
-static void autostart(void)
+static void switch_preferences(void)
 {
     assert(!access(BIN "systemctl", X_OK));
     write_text("login-state", "disabled\n");
-    pid_t pid = spawn_fds(-1, 1, 2, ARGS("env", "PATH=" BIN, "G_DEBUG=fatal-criticals", BIN "gui-test", "autostart"));
+    pid_t pid = spawn_fds(-1, 1, 2, ARGS("env", "PATH=" BIN, "XDG_CONFIG_HOME=/tmp/preferences",
+                                        "G_DEBUG=fatal-criticals", BIN "gui-test", "preferences"));
     g_assert_cmpint(finish(pid, 6), ==, 0);
-    check_file("login-calls", "show\nshow\nenable\nshow\nshow\ndisable\nshow\nshow\ndisable\nshow\nshow\nshow\n");
-    assert(access(".config/tonewood/gtk.conf", F_OK) && errno == ENOENT);
-    puts("GTK: login setting, in-flight reopen, refused change, external change and masked service passed");
+    check_file("login-calls", "show\nshow\nenable\nshow\nshow\nshow\ndisable\nshow\nshow\ndisable\nshow\nshow\nshow\n");
+    check_file("preferences/tonewood/bypass-guard", "disabled\n");
+    assert(access("preferences/tonewood/gtk.conf", F_OK) && errno == ENOENT);
+    puts("GTK: login and bypass guard, in-flight reopen, failed saves, CLI changes and masked service passed");
 }
 
 /* Count observers across the namespace, including any orphaned by a dead GUI. */
@@ -520,7 +522,7 @@ int main(int argc, char **argv)
     pid_t display = START("gtk4-broadwayd", ":7");
     WAIT(3, file_count("/run/phase1/*broadway*"));
     offline();
-    if (!appearance_only) autostart();
+    if (!appearance_only) switch_preferences();
     if (appearance_only || preferences) {
         stop(display);
         return 0;

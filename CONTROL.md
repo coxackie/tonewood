@@ -225,6 +225,35 @@ delegation. A queued start may still complete. Read `snapshot` for the actual
 route and output, then check `systemctl --user status tonewood.service`
 before deciding whether to activate again.
 
+## Bypass guard
+
+`tonewoodctl bypass-guard status` reads a single user preference for all
+outputs. `tonewoodctl bypass-guard enable` and `tonewoodctl bypass-guard disable`
+save it without changing the current route or sound. All three work without
+PipeWire, systemd or a GUI. Success prints exactly `enabled` or `disabled`
+followed by LF (exit 0). On failure (exit 1), do not infer the setting or
+retry a write automatically. Read `status` again.
+
+**Disabled by default.** A missing file means disabled. If the setting is
+unreadable, unsafe or malformed, `status` fails and the controller refuses
+`bypass` and `restore` on a running route. Idle switches remain available.
+
+When enabled, the controller checks both the current and requested processing
+before staging a live `bypass` or `restore`, including reapplying a selection:
+
+- At most one processing graph may be involved, **in addition to** Input Gain
+  and Output Limiter. The two EQ layers share one graph, as do Harmonic Warmth
+  and Dynamic Bass. A convolver at 0% Mix uses no graph.
+- An unfinished edit or unconfirmed current controls also require a pause.
+  For an otherwise eligible switch, the controller refreshes the controls
+  as for `verify`. This writes the already-false update lock. A guard refusal
+  exits 1 without replacing graphs or writing a selection or checkpoint.
+
+Pause **all** sources feeding the route until the command finishes. The guard
+cannot stop a source starting mid-command. It does not change what bypass
+removes, control players or restrict detached Follow preparation. Older
+controllers do not enforce it. See [failure and recovery](#failure-and-recovery).
+
 ## Following System Output
 
 Run `tonewoodctl follow` **once while inactive**. This starts an
@@ -292,6 +321,7 @@ an `output` record and `ROUTE` from `route` or successful activation.
 | `presets` | One name per line, offline without PipeWire. Missing directory means empty; inaccessible storage can fail. |
 | `graphic-presets` | List the eight [built-in graphic presets](#built-in-graphic-presets) offline. One `ID<TAB>BANDS` record per line. |
 | `autostart status`, `autostart enable`, `autostart disable` | Read or change [Start at Login](#start-at-login). Print `enabled` or `disabled` without touching the current route. |
+| `bypass-guard status`, `bypass-guard enable`, `bypass-guard disable` | Read or change the global [bypass guard](#bypass-guard) offline. Print `enabled` or `disabled`. |
 | `applications`, `applications exclude KEY`, `applications restore KEY` | List playback apps and [saved exclusions](#application-exclusions), optionally changing one first. |
 | `status` or `ROUTE status` | Read-only route report. Untargeted `status` prints `inactive` when absent. |
 | `follow` | Start [following System Output](#following-system-output). Print the stable `route`; read the selection from `snapshot`. |
@@ -322,8 +352,8 @@ an `output` record and `ROUTE` from `route` or successful activation.
 | `ROUTE current-delete NAME` | Like `delete NAME`, only if `NAME` is current. |
 | `ROUTE load NAME` | Recall the chain and copy its validated impulse. Pause playback or bypass first. Keeps master bypass unchanged. |
 | `ROUTE recall` | Restore this output’s last settings on an unconfigured route. Pause playback or bypass first. Keeps bypass on if either the route or checkpoint was bypassed. |
-| `ROUTE bypass` | Keep the route but remove all stages, **including trim and the limiter**. Edits while bypassed do not restore processing. |
-| `ROUTE restore` | Revalidate and reapply the whole selection, even if not bypassed. |
+| `ROUTE bypass` | Keep the route but remove all stages, **including trim and the limiter**. Edits while bypassed do not restore processing. [Pause first for multiple effects](#bypass-guard). |
+| `ROUTE restore` | Revalidate and reapply the whole selection, even if not bypassed. [Pause first for multiple effects](#bypass-guard). |
 | `ROUTE verify` | While running, **writes** the already-false update lock to refresh controls. Fails if idle, unmatched or recovery is required. A match is not an audio or headroom measurement. |
 | `ROUTE deactivate` | Stop the verified host and remove its route, even without a selection. In device and follow modes the host first allows 150 ms for WirePlumber to move automatically routed streams off the virtual sink when filter metadata is available. Playback continuity is not guaranteed. No checkpoint write at teardown. |
 
@@ -597,6 +627,8 @@ layers share slot 4 (`observed` bit value 2 if either is processing). Updating
 either rebuilds this EQ graph and resets its filter histories. Boosts overlap:
 +3 dB at the same frequency in both gives +6 dB before preamps. Do not enable
 two representations of the same correction unless you intend to stack them.
+The per-band limits do not bound the combined boost. Extreme overlapping
+boosts can overflow the EQ’s floating-point output before the limiter.
 
 ### Built-in graphic presets
 
@@ -639,18 +671,21 @@ counts as a change to the chain.
 | --- | --- |
 | `$XDG_RUNTIME_DIR/tonewood/` | Current `selection`, possible unconfirmed `selection.next` and temporary `ir-*` copies. Not durable preferences. |
 | `$XDG_CONFIG_HOME/tonewood/settings.conf` | Preferred scope and last named preset. Default config base `~/.config`. |
+| `$XDG_CONFIG_HOME/tonewood/bypass-guard` | Global [bypass guard](#bypass-guard), independent of presets and the per-output bypass state. |
 | `$XDG_CONFIG_HOME/tonewood/outputs/KEY/last.conf` | Last configured chain for this output, including master bypass and named base. |
 | `$XDG_CONFIG_HOME/tonewood/presets/NAME.conf` | Named effect parameters, both EQ preamps, enable flags and optional IR basename. No master bypass. |
 | `$XDG_DATA_HOME/tonewood/ir-*` | Private impulse copies belonging to named presets. Default data base `~/.local/share`. |
 | `$XDG_DATA_HOME/tonewood/outputs/KEY/ir-*` | Independent private impulse for this output, if any. |
 
 The controller records scope on successful fixed activation and preset name on
-successful `save`, `replace` or `load`. Missing, unsafe or malformed preferences
-give `explicit` and an empty name. If the controller cannot read an existing
-preferences file, it warns and skips the update rather than overwriting the
-other field with a default. These global preferences do not select a device
-or enable startup. Named preset operations require an owned route and committed
-selection without an unfinished edit. They never change routing. `save` and
+successful `save`, `replace` or `load`. A missing, unsafe or malformed
+`settings.conf` gives `explicit` and an empty name. If the controller cannot
+read an existing preferences file, it warns and skips the update rather than
+overwriting the other field with a default. These global preferences do not
+select a device or enable startup.
+
+Named preset operations require an owned route and committed selection
+without an unfinished edit. They never change routing. `save` and
 `rename` refuse name collisions; `replace` publishes the new config atomically
 after copying a changed impulse or reusing its own byte-identical copy.
 Removing or replacing a preset does not remove
@@ -761,6 +796,13 @@ succeed pending playback. Failed changes may already have affected live sound;
 there is no automatic rollback during playback. Stop or safely mute the source
 before manual recovery: loss of attenuation, bypass and deactivation can all
 raise the level.
+
+**Bypassing or restoring multiple effects:** PipeWire can process audio
+between graph changes. For example, a convolver can amplify the signal
+before the EQ preamp is in place. The intermediate level can exceed both
+bypass and the final level, even if the command succeeds. If interrupted,
+the partial chain can remain audible. With `recovery=1`, `bypass` describes
+the last committed selection, not necessarily the live signal.
 
 **Interrupted Input Gain in follow mode:** if playback stops and resumes on
 the same binding, the engine can restore the last committed gain (including

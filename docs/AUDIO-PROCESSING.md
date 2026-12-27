@@ -168,6 +168,19 @@ stage**, including gain and limiting. Route loss or a failed attenuating graph
 can also raise levels abruptly. Test downstream samples separately from control
 readback; see [validation](VALIDATION.md).
 
+PipeWire can process a block between graph changes, even between clears in
+one request. Remove other graphs first, then Input Gain, then Output Limiter.
+Install selected gain and limiting before other effects on restore. This
+order cannot cover opposing gains in separate graphs. For example, a +6 dB
+convolver with a −12 dB EQ preamp gives −6 dB together. The convolver alone
+can briefly give +6 dB, louder than either endpoint, or stay audible if the
+controller exits mid-change.
+
+The optional [bypass guard](../CONTROL.md#bypass-guard) refuses live switches
+involving multiple graphs besides gain and limiting. It cannot prevent a
+source starting halfway through an idle switch on a fixed route. Keep all
+sources paused until the command completes.
+
 ## Provenance
 
 Comparisons informed the design; no JamesDSP or EasyEffects code, profiles or

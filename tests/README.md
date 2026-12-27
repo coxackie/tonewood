@@ -85,9 +85,9 @@ sh tests/run-isolated reliability --clocks --sustained
 | [host](check-host.c) | Explicit and fixed-device routes, unrelated streams, bypass, target loss, signals and service restarts. |
 | [controller](check-controller.c) | Ownership, snapshots, contention, rejected commands, graph verification, measured output and recovery. |
 | [profiles](check-profiles.c) | AutoEq import, frequency response, malformed inputs and private preset files. |
-| [storage](check-storage.c) | Preset edits, impulse copies, checkpoint persistence, resume, unsafe paths and failed saves. |
-| [transitions](check-transitions.c) | Live gain ramps, bypass, interrupted edits, missing profiler and explicit recovery. |
-| [capacity](check-capacity.c) | Eight simultaneous graphs, update order, partial failures, restore and output changes. Start playback during an idle control read and check downstream gain or detachment if gain is missing. |
+| [storage](check-storage.c) | Offline bypass guard, preset edits, impulse copies, checkpoint persistence, resume, unsafe paths and failed saves. |
+| [transitions](check-transitions.c) | Live gain ramps, interrupted edits, missing profiler and explicit recovery. Check guarded and unrestricted bypass and restore on fixed and Follow routes at both rates, including downstream audio and unchanged files on refusal. |
+| [capacity](check-capacity.c) | Eight simultaneous graphs, serialized clear order, partial failures, restore and detached handoffs with the guard enabled. Start playback during an idle control read and check downstream gain or detachment if gain is missing. |
 | [handoff](check-handoff.c) | Clean SIGTERM and direct routing without MPRIS Pause on deactivation; sink loss must pause. Not a continuity test. |
 | [applications](check-applications.c) | Missing and staged WirePlumber policy, app identity, exclusions, explicit targets, persistence and offline removal. |
 | [upgrade](check-upgrade.c) | Replace running binaries and plugins. Check continuity, ownership, protocol mismatch, blocked edits, explicit deactivation and relaunch. |
@@ -213,7 +213,7 @@ a desktop session or an installed copy of Tonewood.
 
 ```sh
 sh tests/run-isolated gui --appearance    # staged icons, accent, contrast and failed saves
-sh tests/run-isolated gui --preferences   # also Start at Login with fake systemctl
+sh tests/run-isolated gui --preferences   # also bypass guard and login (fake systemctl)
 sh tests/run-isolated gui --eq            # also controls, EQ preview, Follow and preset recall
 sh tests/run-isolated gui                 # full GTK suite
 sh tests/run-isolated applications --gui  # separate Preferences → Applications fixture
@@ -227,7 +227,8 @@ leave processing intact; killing the client must release its `watch` process.
 including reopening Preferences during a write.
 The [Shell driver](check-gnome.c) stages the extension and uses [Clutter
 signals](gnome.js) and [injected snapshots](gnome-controller.js) to check
-icons, gestures, stale controls, notifications and teardown, not physical input.
+icons, gestures, stale controls, refused bypass, notifications and teardown,
+not physical input.
 
 ## User service supervision
 

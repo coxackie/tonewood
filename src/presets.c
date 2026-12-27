@@ -14,6 +14,7 @@
 enum { FILE_BYTES = PRESET_NAME_BYTES + sizeof ".conf" };
 enum store { CONFIG, PRESETS, IMPULSES };
 #define PREFERENCES "settings.conf"
+#define BYPASS_GUARD "bypass-guard"
 #define CHECKPOINT "last.conf"
 
 static bool valid_name(const char *name, const char *suffix)
@@ -527,6 +528,50 @@ bool load_preset(const char *name, struct chain *c)
     }
     *c = next;
     return true;
+}
+
+/* Keep the guard independent of best-effort preset and scope updates.
+ * Only absence means off by default; a damaged file must not disable it. */
+static const char *const guard_states[] = { "disabled\n", "enabled\n" };
+
+int bypass_guard(void)
+{
+    int dir = store_dir(CONFIG, false);
+    if (dir < 0) return errno == ENOENT ? 0 : -1;
+    char text[CONFIG_BYTES];
+    int state = -1;
+    if (read_private_text(dir, BYPASS_GUARD, text)) {
+        for (int i = 0; i < 2; i++)
+            if (spa_streq(text, guard_states[i])) state = i;
+    } else if (fstatat(dir, BYPASS_GUARD, &(struct stat){0}, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT)
+        state = 0;
+    close(dir);
+    return state;
+}
+
+bool configure_guard(const char *command)
+{
+    int state;
+    if (spa_streq(command, "status")) {
+        state = bypass_guard();
+        if (state < 0) {
+            fputs("tonewoodctl: could not read the bypass guard setting\n", stderr);
+            return false;
+        }
+    } else if (spa_streq(command, "enable") || spa_streq(command, "disable")) {
+        state = spa_streq(command, "enable");
+        int dir = store_dir(CONFIG, true);
+        bool ok = dir >= 0 && publish_private(dir, BYPASS_GUARD, guard_states[state], 0);
+        if (dir >= 0) close(dir);
+        if (!ok) {
+            fputs("tonewoodctl: could not save the bypass guard setting\n", stderr);
+            return false;
+        }
+    } else {
+        fputs("usage: tonewoodctl bypass-guard status|enable|disable\n", stderr);
+        return false;
+    }
+    return fputs(guard_states[state], stdout) >= 0 && !fflush(stdout);
 }
 
 struct preferences {

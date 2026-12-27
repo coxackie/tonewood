@@ -100,6 +100,10 @@ Follow prepares and verifies the destination's chain [while detached](docs/ROUTI
 1. Validate even disabled settings and make a private, bounded copy of a new
    impulse. Never reopen a mutable import path on resume. Before an individual
    live edit, refresh the existing controls; missing attenuation is unsafe.
+   The controller enforces the optional [bypass guard](CONTROL.md#bypass-guard)
+   **before staging** a live master switch. Count active graphs, not UI switches.
+   Keep this preference separate from `settings.conf` so older controllers
+   updating the scope or preset cannot discard it.
 2. Stage the edit, including bypass or restore, in `selection.next`. Wait for
    adapter acknowledgement and, when running, matching controls before renaming
    it over `selection`. A suspended selection is **pending**, not verified.

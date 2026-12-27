@@ -471,41 +471,85 @@ static void appearance(struct view *v, const char *step)
     g_assert_null(v->pending);
 }
 
-static void wait_login(AdwSwitchRow *row, gboolean enabled)
+static void wait_switch(AdwSwitchRow *row, gboolean enabled)
 {
     while (!gtk_widget_get_sensitive(GTK_WIDGET(row)))
         g_main_context_iteration(NULL, TRUE);
     g_assert_cmpint(adw_switch_row_get_active(row), ==, enabled);
 }
 
-static void login_preferences(struct view *v)
+static void guard_command(const char *action, const char *expected)
+{
+    g_autoptr(GSubprocess) process = start_controller("bypass-guard", action, NULL, NULL, NULL);
+    g_autofree char *out = NULL;
+    g_assert_nonnull(process);
+    g_assert_true(g_subprocess_communicate_utf8(process, NULL, NULL, &out, NULL, NULL));
+    g_assert_true(g_subprocess_get_successful(process));
+    g_assert_cmpstr(out, ==, expected);
+}
+
+static void switch_preferences(struct view *v)
 {
     invoke(v, "preferences", NULL);
-    GtkWidget *label = find_control(GTK_WIDGET(dialog(v)), GTK_TYPE_LABEL, "Start at Login");
-    AdwSwitchRow *row = ADW_SWITCH_ROW(gtk_widget_get_ancestor(label, ADW_TYPE_SWITCH_ROW));
-    wait_login(row, FALSE);
-    adw_switch_row_set_active(row, TRUE);
-    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(row)));
+    AdwPreferencesPage *page = adw_preferences_dialog_get_visible_page(ADW_PREFERENCES_DIALOG(dialog(v)));
+    g_assert_cmpstr(adw_preferences_page_get_title(page), ==, "General");
+    GtkWidget *label = find_control(GTK_WIDGET(page), GTK_TYPE_LABEL, "Start at Login");
+    AdwSwitchRow *login = ADW_SWITCH_ROW(gtk_widget_get_ancestor(label, ADW_TYPE_SWITCH_ROW));
+    label = find_control(GTK_WIDGET(page), GTK_TYPE_LABEL, "Pause for Complex Bypass Changes");
+    AdwSwitchRow *guard = ADW_SWITCH_ROW(gtk_widget_get_ancestor(label, ADW_TYPE_SWITCH_ROW));
+    GtkWidget *group = gtk_widget_get_ancestor(label, ADW_TYPE_PREFERENCES_GROUP);
+    g_assert_cmpstr(adw_preferences_group_get_title(ADW_PREFERENCES_GROUP(group)), ==, "Playback");
+    wait_switch(login, FALSE);
+    wait_switch(guard, FALSE);
+    g_assert_nonnull(strstr(adw_action_row_get_subtitle(ADW_ACTION_ROW(guard)), "bypass or restore"));
+    adw_switch_row_set_active(login, TRUE);
+    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(login)));
+    g_assert_true(gtk_widget_get_sensitive(GTK_WIDGET(guard)));
+    adw_switch_row_set_active(guard, TRUE);
+    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(guard)));
     adw_dialog_force_close(dialog(v));
     invoke(v, "preferences", NULL);
-    wait_login(row, TRUE);
+    wait_switch(login, TRUE);
+    wait_switch(guard, TRUE);
+    guard_command("status", "enabled\n");
+    adw_switch_row_set_active(guard, FALSE);
+    wait_switch(guard, FALSE);
+    guard_command("status", "disabled\n");
+
+    /* Neither the write nor its follow-up read can succeed with a directory here. */
+    const char *path = "/tmp/preferences/tonewood/bypass-guard";
+    g_assert_cmpint(unlink(path), ==, 0);
+    g_assert_cmpint(g_mkdir_with_parents(path, 0700), ==, 0);
+    adw_switch_row_set_active(guard, TRUE);
+    while (adw_switch_row_get_active(guard))
+        g_main_context_iteration(NULL, TRUE);
+    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(guard)));
+    g_assert_nonnull(strstr(adw_action_row_get_subtitle(ADW_ACTION_ROW(guard)), "Could not read"));
+    g_assert_nonnull(find_control(GTK_WIDGET(dialog(v)), GTK_TYPE_LABEL, "Could not confirm the bypass guard setting"));
+    g_assert_cmpint(rmdir(path), ==, 0);
+
     g_assert_true(g_file_set_contents("/tmp/login-refused", "", 0, NULL));
-    adw_switch_row_set_active(row, FALSE);
-    wait_login(row, TRUE);
+    adw_switch_row_set_active(login, FALSE);
+    wait_switch(login, TRUE);
     g_assert_cmpint(unlink("/tmp/login-refused"), ==, 0);
-    adw_switch_row_set_active(row, FALSE);
-    wait_login(row, FALSE);
+    adw_switch_row_set_active(login, FALSE);
+    wait_switch(login, FALSE);
     adw_dialog_force_close(dialog(v));
     g_assert_true(g_file_set_contents("/tmp/login-state", "enabled\n", -1, NULL));
     invoke(v, "preferences", NULL);
-    wait_login(row, TRUE);
+    wait_switch(login, TRUE);
+    wait_switch(guard, FALSE);
     adw_dialog_force_close(dialog(v));
+    guard_command("enable", "enabled\n");
     g_assert_true(g_file_set_contents("/tmp/login-state", "masked\n", -1, NULL));
     invoke(v, "preferences", NULL);
-    while (adw_switch_row_get_active(row))
+    while (adw_switch_row_get_active(login))
         g_main_context_iteration(NULL, TRUE);
-    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(row)));
-    g_assert_nonnull(strstr(adw_action_row_get_subtitle(ADW_ACTION_ROW(row)), "systemd"));
+    g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(login)));
+    g_assert_nonnull(strstr(adw_action_row_get_subtitle(ADW_ACTION_ROW(login)), "systemd"));
+    wait_switch(guard, TRUE);
+    adw_switch_row_set_active(guard, FALSE);
+    wait_switch(guard, FALSE);
     adw_dialog_force_close(dialog(v));
 }
 
@@ -2984,8 +3028,8 @@ static gboolean drive(gpointer data)
     g_object_set(gtk_settings_get_default(), "gtk-enable-animations", FALSE, NULL);
     if (g_str_has_prefix(scenario, "appearance"))
         appearance(v, scenario);
-    else if (g_str_equal(scenario, "autostart"))
-        login_preferences(v);
+    else if (g_str_equal(scenario, "preferences"))
+        switch_preferences(v);
     else
         exercise(v, scenario);
     if (g_str_equal(scenario, "configure"))

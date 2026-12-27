@@ -13,6 +13,8 @@ export async function run(dir, ...args) {
             return probe.snapshot;
     } else {
         probe.writes.push(args.join(' '));
+        if (probe.rejectWrite)
+            throw new Error('Controller command failed');
     }
     return execute(dir, ...args);
 }

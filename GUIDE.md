@@ -52,7 +52,11 @@ use `tonewoodctl` instead of `./build/tonewoodctl`. Do not mix installations.
 
 **Bypass** (`Ctrl+B`) keeps the route but skips **all** processing, including
 Input Gain and the limiter. Volume can rise abruptly. Press again to restore
-the selected effects, including changes made while bypassed.
+the selected effects, including changes made while bypassed. **Pause all audio
+through Tonewood before bypassing or restoring multiple effects.** For example,
+the convolver can boost the signal before the EQ preamp turns it down. Wait
+for the change to finish. If it fails, keep playback paused and
+[check the route](CONTROL.md#failure-and-recovery).
 
 **Deactivate** to remove the route. Stop or mute playback first. Turn off
 **System Output** or run `./build/tonewoodctl ROUTE deactivate`. Confirm
@@ -92,7 +96,8 @@ The numbers on the tabs count enabled effects, not measured sound levels.
   or use either alone. The folder button imports supported AutoEq text files.
   A matching ten-band layout goes to 10-Band; other supported filters go to
   Parametric. The filename does not decide. Avoid applying the same correction
-  twice through EQ and convolution.
+  twice through EQ and convolution. Boosts at the same frequency add up across
+  both EQ layers. Check **Combined preview** before applying a large boost.
 - **[Convolver](CONTROL.md#impulse-responses):** use the folder button for a
   mono, stereo or true-stereo WAV, including WAV-formatted `.irs` files.
   Check the author's channel order for four-channel files: LL, LR, RL, RR,
@@ -166,6 +171,13 @@ Open **Preferences** with `Ctrl+,`.
   work offline and are saved in `$XDG_CONFIG_HOME/tonewood/gtk.conf`. Like the
   engine, the GTK client uses `$HOME/.config` when `XDG_CONFIG_HOME` is unset,
   empty or relative.
+- **General → Playback → Pause for Complex Bypass Changes:** off by default.
+  Turn it on to block live bypass and restore across multiple
+  processing graphs or when current effects cannot be confirmed. You can
+  still switch a single graph, such as both EQ layers together, plus Input
+  Gain and Output Limiter. Tonewood never pauses players for you. This applies
+  to all outputs, including changes from the Shell menu and
+  [`tonewoodctl`](CONTROL.md#bypass-guard).
 - **General → Startup → Start at Login:** off by default. Enable it to start
   System Output at the next graphical login without GTK. Changing it does not
   start or stop the current engine. While enabled, installed clients also use
@@ -212,7 +224,8 @@ because it changed device names.
 
 ### Headless engine and controller
 
-- **Build:** C23 compiler, GNU Make ≥ 4.2, `pkg-config`, PipeWire ≥ 1.6.8
+- **Build:** C23 compiler and headers (`<stdckdint.h>` and `<stdbit.h>`),
+  GNU Make ≥ 4.2, `pkg-config`, PipeWire ≥ 1.6.8
   with SPA headers (`libpipewire-0.3`, `libspa-0.2`), libsndfile development
   files (`sndfile`) and `ladspa.h`. The LADSPA header is build-only; Tonewood
   supplies its own Dynamic Bass and Output Limiter plugins.

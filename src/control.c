@@ -16,6 +16,7 @@
 #include <locale.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdbit.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/file.h>
@@ -918,9 +919,8 @@ static bool apply(struct session *s, const struct graphs *g, unsigned changed)
 
     /* Protect first, clear obsolete effects before adding new ones, and
      * retire protection last. Recovery cannot trust slots not yet updated. */
-    unsigned guards = (1u << TRIM) | (1u << LIMITER);
     unsigned clears = changed & ~installs, done = 0;
-    unsigned groups[] = { installs & guards, clears & ~guards, installs & ~guards, clears & guards };
+    unsigned groups[] = { installs & PROTECTION, clears & ~PROTECTION, installs & ~PROTECTION, clears & PROTECTION };
     for (unsigned i = 0; i < SPA_N_ELEMENTS(groups); i++) {
         unsigned left = groups[i];
         while (left) {
@@ -1091,6 +1091,15 @@ static bool preset_edit(struct session *s, const char *command, const char *name
     return true;
 }
 
+/* A new selection's markers cannot tell us which protections are live. */
+static bool refresh_current(struct session *s, const struct chain *old, struct graphs *prior)
+{
+    int32_t rate = s->rate;
+    return build_graphs(old, prior, 0, 0) && apply(s, prior, 0) && s->running && s->unlocked &&
+           !s->unknown && s->observed == active_stages(old) && s->rate == rate && !s->progress.lost &&
+           same_output(s, old);
+}
+
 static bool control(struct session *s, const char *command, const char *value)
 {
     struct chain old = {0};
@@ -1105,6 +1114,7 @@ static bool control(struct session *s, const char *command, const char *value)
     bool edit = !status && !verify;
     bool unresolved = unfinished();
     bool whole = value ? spa_streq(command, "load") : spa_streq(command, "recall");
+    bool master = edit && !value && !whole;
     if (unresolved && (value || whole)) {
         fputs("tonewoodctl: incomplete update; bypass or restore before editing\n", stderr);
         return false;
@@ -1123,7 +1133,7 @@ static bool control(struct session *s, const char *command, const char *value)
     struct graphs g;
     bool new_ir = !spa_streq(old.impulse, c.impulse);
     unsigned change = 0, wanted = active_stages(&c);
-    if (edit && (whole ? !old.bypass : !value)) {
+    if (master || (whole && !old.bypass)) {
         /* Explicit bypass/restore also recovers from external slot loss. */
         change = ALL_SLOTS;
     } else if (edit && !c.bypass) {
@@ -1135,6 +1145,25 @@ static bool control(struct session *s, const char *command, const char *value)
     }
     if (!readback(s, &g) || !same_output(s, &c))
         goto rejected;
+    if (master && s->running) {
+        /* Opposing gains can expose a louder intermediate chain in either
+         * direction. Refuse before staging, including on explicit reapply. */
+        int guard = bypass_guard();
+        unsigned effects = (active_stages(&old) | wanted) & ~PROTECTION;
+        if (guard < 0) {
+            fputs("tonewoodctl: cannot read the bypass guard setting; pause playback first\n", stderr);
+            goto rejected;
+        }
+        if (guard && stdc_count_ones(effects) > 1) {
+            fputs("tonewoodctl: pause playback before bypassing or restoring multiple effects\n", stderr);
+            goto rejected;
+        }
+        struct graphs prior;
+        if (guard && (unresolved || !refresh_current(s, &old, &prior))) {
+            fputs("tonewoodctl: current processing not confirmed; pause playback before recovery\n", stderr);
+            goto rejected;
+        }
+    }
     if (whole && s->running && !old.bypass) {
         fputs("tonewoodctl: pause playback or bypass before recalling a whole chain\n", stderr);
         goto rejected;
@@ -1167,12 +1196,10 @@ static bool control(struct session *s, const char *command, const char *value)
         if (!s->unlocked || (stage && !save_chain(CANDIDATE, s->route, &c)))
             goto rejected;
         /* Do not change one live slot on the assumption that another still
-         * provides attenuation. Explicit bypass/restore remain available. */
+         * provides attenuation. */
         if (change && value && s->running) {
             struct graphs prior;
-            int32_t rate = s->rate;
-            if (!build_graphs(&old, &prior, 0, 0) || !apply(s, &prior, 0) || !s->running ||
-                !s->unlocked || s->unknown || s->observed != active_stages(&old) || s->rate != rate || s->progress.lost) {
+            if (!refresh_current(s, &old, &prior)) {
                 puts("headroom=unverified check=mismatch recovery=required");
                 goto uncertain;
             }
@@ -1435,11 +1462,14 @@ static bool runtime(struct session *s)
 
 int main(int argc, char **argv)
 {
+    if (argc >= 2 && spa_streq(argv[1], "bypass-guard"))
+        return configure_guard(argc == 3 ? argv[2] : NULL) ? EXIT_SUCCESS : EXIT_FAILURE;
     if (argc >= 2 && spa_streq(argv[1], "autostart"))
         return autostart(argc == 3 ? argv[2] : NULL);
     if (argc < 2 || argc > 5) {
         fputs("usage: tonewoodctl --version | list | presets | graphic-presets | status | snapshot | watch | follow\n"
               "       tonewoodctl autostart status|enable|disable\n"
+              "       tonewoodctl bypass-guard status|enable|disable\n"
               "       tonewoodctl applications [exclude|restore KEY]\n"
               "       tonewoodctl activate|resume --explicit|--device DESTINATION\n"
               "       tonewoodctl ROUTE verify|bypass|restore|deactivate|trim VALUE|eq BANDS|ir PATH|ir-mix PERCENT\n"

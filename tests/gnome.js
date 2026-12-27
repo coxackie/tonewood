@@ -183,6 +183,13 @@ export default class extends Panel {
         await settled();
         check(probe.writes.length === writes && this._state?.token === token && !this._state.bypass,
             'middle click without displayed state should only refresh');
+        probe.rejectWrite = true;
+        this._bypass.toggle();
+        await settled();
+        probe.rejectWrite = false;
+        check(errors.length === 2 && errors[1].includes('Pause playback'), 'missing bypass refusal guidance');
+        check(probe.writes.length === writes + 1 && !this._bypass.state && !this._state.bypass,
+            'refused bypass was replayed or left the switch on');
         this.disable();
         check((await read()).token === token, 'extension removal changed the route');
         super.enable();

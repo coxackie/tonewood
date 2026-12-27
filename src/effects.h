@@ -8,6 +8,7 @@
 /* Only the first STAGES bits are selectable. The adapter runs slots in descending order. */
 enum { IR, EQ, TRIM, STEREO, CROSSFEED, LIMITER, BASS, COMPRESSION, STAGES,
        GRAPH_SLOTS = 8, ALL_SLOTS = (1u << GRAPH_SLOTS) - 1,
+       PROTECTION = (1u << TRIM) | (1u << LIMITER),
        PRESET_NAME_BYTES = 64, BAND_BYTES = 2048, CONFIG_BYTES = 8192, IR_BYTES = 2 * 1024 * 1024 };
 _Static_assert(STAGES <= GRAPH_SLOTS, "no free adapter slot for another effect");
 extern const unsigned stage_at_slot[];
@@ -110,6 +111,8 @@ bool set_ir_mix(struct chain *c, const char *value);
 void impulse_label(char *out, size_t size, const char *name);
 void remember(const char *mode, const char *preset);
 void print_preferences(const char *output);
+int bypass_guard(void); /* 0 off, 1 on, -1 unavailable */
+[[nodiscard]] bool configure_guard(const char *command);
 /* NULL selects the bound output's checkpoint, never a named preset. */
 [[nodiscard]] bool save_preset(const char *name, const struct chain *chain);
 [[nodiscard]] bool load_preset(const char *name, struct chain *chain);

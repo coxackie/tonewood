@@ -405,6 +405,17 @@ static void handoffs(Path original)
         check_tone(restored, i, custom[i]);
     }
     puts("Follow retained both built-ins and restored each output’s own Custom in the shared EQ slot");
+
+    apply("bypass-guard", "enable");
+    g_autofree char *b = handoff(1, original);
+    reject("pause playback", b, "bypass");
+    reject("pause playback", b, "restore");
+    assert(access(TRACE, F_OK) && errno == ENOENT);
+    assert(access(CANDIDATE, F_OK) && errno == ENOENT);
+    matched(b, 255, "verify");
+    g_free(handoff(0, original));
+    apply("bypass-guard", "disable");
+    puts("Guard refused live master edits without submissions but allowed both detached full-chain handoffs");
 }
 
 int main(void)
