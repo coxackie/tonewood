@@ -287,7 +287,7 @@ static void type_changed(GtkDropDown *menu, GParamSpec *change, struct editor *e
     gboolean adjustable = has_gain(type);
     gtk_widget_set_visible(gain, adjustable);
     gtk_spin_button_set_range(hz, adjustable ? 1e-9 : 20, adjustable ? 22049.999 : 20000);
-    gtk_spin_button_set_range(q, 0.1, max_q(type));
+    gtk_spin_button_set_range(q, BAND_MIN_Q, max_q(type));
     gtk_widget_set_tooltip_text(GTK_WIDGET(q), adjustable ? "Q" : type == NOTCH ?
         "Higher Q removes a narrower range of frequencies." : "Higher Q can boost sound near the cutoff.");
     /* Only a user change should replace the saved Q. Never inherit a notch's Q at a cutoff. */
@@ -314,7 +314,8 @@ static void append_band(struct editor *e, char *const *f)
     gtk_widget_add_css_class(remove, "flat");
     g_signal_connect(remove, "clicked", G_CALLBACK(remove_band), e);
     GtkWidget *cells[] = { type, number(f[1], 1e-9, 22049.999, 1, 8),
-                           number(f[2], -24, 24, 0.1, 6), number(f[3], 0.1, 20, 0.01, 6), remove };
+                           number(f[2], -BAND_MAX_DB, BAND_MAX_DB, 0.1, 6),
+                           number(f[3], BAND_MIN_Q, BAND_MAX_Q, 0.01, 6), remove };
     const char *labels[] = { "Filter", "Frequency (Hz)", "Gain (dB)", "Q", "Remove Band" };
     int row = e->count + 1;
     for (int col = 0; col < 5; col++) {

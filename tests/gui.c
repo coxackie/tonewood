@@ -2040,6 +2040,7 @@ static const char *preset_label(struct view *v)
 static void enter_name(struct view *v, const char *id, const char *name)
 {
     GtkWidget *entry = adw_alert_dialog_get_extra_child(ADW_ALERT_DIALOG(dialog(v)));
+    g_assert_cmpint(gtk_entry_get_max_length(GTK_ENTRY(entry)), ==, 64);
     gtk_editable_set_text(GTK_EDITABLE(entry), name);
     accept(v, id);
     g_assert_cmpstr(preset_label(v), ==, name);

@@ -121,7 +121,7 @@ static void extended_filters(int rate)
     g_autofree char *route = activate(), *name = g_strdup_printf("Filters %d", rate);
     apply(route, "graphic", "flat");
     apply(route, "bypass");
-    apply(route, "eq", "hp:20:0:0.1,lp:20000:0:2,no:60:0:20");
+    apply(route, "eq", "hp:20:0:0.1,lp:20000:0:2,no:60:0:20,pk:100:-24:0.1,pk:200:24:20");
     apply(route, "eq", "-3@" EXTENDED);
     apply(route, "restore");
     /* A short impulse DFT cannot resolve the deep low-frequency notch. */
@@ -146,7 +146,8 @@ static void extended_filters(int rate)
     apply(route, "autoeq", FILTERS);
     g_autoptr(GBytes) before = selection();
     const char *bad[] = { "hp:19:0:1", "lp:20001:0:1", "hp:25:0:2.001", "lp:25:1:1",
-                          "no:50:-1:10", "no:50:0:21", "no:50:nan:1", "bp:100:0:1" };
+                          "no:50:-1:10", "no:50:0:21", "no:50:nan:1", "bp:100:0:1",
+                          "pk:100:-24.001:1", "pk:100:24.001:1", "pk:100:0:0.099", "pk:100:0:20.001" };
     for (size_t i = 0; i < G_N_ELEMENTS(bad); i++) reject(NULL, route, "eq", bad[i]);
     g_autoptr(GString) grid = g_string_new(GRAPHIC);
     assert(g_string_replace(grid, "pk:31.25:1.5", "no:31.25:0", 1));

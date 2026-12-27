@@ -362,7 +362,10 @@ static void preset_edits(void)
     apply(route, "current-delete", "Copy");
     check(CURRENT("", 0));
     apply(route, "load", NAME);
-    apply(route, "current-rename", NAME, "Moved");
+    g_autofree char *longest = g_strnfill(64, 'A');
+    apply(route, "current-rename", NAME, longest);
+    check(CURRENT(longest, 0), "last_preset", longest);
+    apply(route, "current-rename", longest, "Moved");
     check(CURRENT("Moved", 0), "last_preset", "Moved");
     absent(saved);
     presets("Moved");

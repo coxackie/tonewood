@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 #define ALNUM "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-enum { NAME_BYTES = 64, FILE_BYTES = NAME_BYTES + sizeof ".conf" };
+enum { FILE_BYTES = PRESET_NAME_BYTES + sizeof ".conf" };
 enum store { CONFIG, PRESETS, IMPULSES };
 #define PREFERENCES "settings.conf"
 #define CHECKPOINT "last.conf"
@@ -19,7 +19,7 @@ enum store { CONFIG, PRESETS, IMPULSES };
 static bool valid_name(const char *name, const char *suffix)
 {
     size_t n = name ? strspn(name, ALNUM " -_") : 0;
-    return n && n <= NAME_BYTES && name[0] != ' ' && name[n - 1] != ' ' &&
+    return n && n <= PRESET_NAME_BYTES && name[0] != ' ' && name[n - 1] != ' ' &&
            spa_streq(name + n, suffix);
 }
 
@@ -531,7 +531,7 @@ bool load_preset(const char *name, struct chain *c)
 
 struct preferences {
     const char *mode;
-    char preset[NAME_BYTES + 1];
+    char preset[PRESET_NAME_BYTES + 1];
     bool unreadable;
 };
 

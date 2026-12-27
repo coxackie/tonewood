@@ -8,7 +8,7 @@
 /* Only the first STAGES bits are selectable. The adapter runs slots in descending order. */
 enum { IR, EQ, TRIM, STEREO, CROSSFEED, LIMITER, BASS, COMPRESSION, STAGES,
        GRAPH_SLOTS = 8, ALL_SLOTS = (1u << GRAPH_SLOTS) - 1,
-       BAND_BYTES = 2048, CONFIG_BYTES = 8192, IR_BYTES = 2 * 1024 * 1024 };
+       PRESET_NAME_BYTES = 64, BAND_BYTES = 2048, CONFIG_BYTES = 8192, IR_BYTES = 2 * 1024 * 1024 };
 _Static_assert(STAGES <= GRAPH_SLOTS, "no free adapter slot for another effect");
 extern const unsigned stage_at_slot[];
 #define SELECTION "selection"
@@ -30,7 +30,7 @@ struct chain {
     float trim, preamp_db, graphic_preamp_db, limiter_db;
     char output[OUTPUT_BYTES]; /* Runtime binding only, never part of a preset. */
     char bands[BAND_BYTES], graphic_bands[BAND_BYTES], impulse[16], stereo[STEREO_BYTES];
-    char impulse_name[256], preset[65]; /* Display basename and named base, never IR paths. */
+    char impulse_name[256], preset[PRESET_NAME_BYTES + 1]; /* Display basename and named base, never IR paths. */
 };
 
 const struct graphic_curve *graphic_curve(const char *id);
@@ -102,7 +102,7 @@ bool copy_ir(int source, char *temporary); /* Consumes source. */
 /* Close the writer and reject failed, empty or truncated text. */
 [[nodiscard]] bool finish_text(FILE *out, size_t size);
 bool read_private_text(int dir, const char *file, char buf[CONFIG_BYTES]);
-bool publish_private(int dir, const char *file, const char *text, unsigned flags);
+[[nodiscard]] bool publish_private(int dir, const char *file, const char *text, unsigned flags);
 bool valid_metadata(const struct chain *c);
 bool valid_chain(const struct chain *c);
 bool valid_impulse(const char *ir);
@@ -111,20 +111,20 @@ void impulse_label(char *out, size_t size, const char *name);
 void remember(const char *mode, const char *preset);
 void print_preferences(const char *output);
 /* NULL selects the bound output's checkpoint, never a named preset. */
-bool save_preset(const char *name, const struct chain *chain);
-bool load_preset(const char *name, struct chain *chain);
+[[nodiscard]] bool save_preset(const char *name, const struct chain *chain);
+[[nodiscard]] bool load_preset(const char *name, struct chain *chain);
 /* Presence only: 1 readable private file, 0 absent, -1 unsafe or inaccessible. */
 int checkpoint_status(const char *output);
 bool preset_matches(const struct chain *c);
-bool replace_preset(const char *name, const struct chain *c);
-bool rename_preset(const char *from, const char *to);
-bool delete_preset(const char *name);
+[[nodiscard]] bool replace_preset(const char *name, const struct chain *c);
+[[nodiscard]] bool rename_preset(const char *from, const char *to);
+[[nodiscard]] bool delete_preset(const char *name);
 bool list_presets(const char *prefix);
 bool graphic_layout(const char *bands);
 bool import_autoeq(const char *path, struct chain *chain);
-bool load_chain(const char *file, const char *route, struct chain *chain);
-bool save_chain(const char *file, const char *route, const struct chain *chain);
-bool discard_chain(const char *file, const char *route, const char *keep);
+[[nodiscard]] bool load_chain(const char *file, const char *route, struct chain *chain);
+[[nodiscard]] bool save_chain(const char *file, const char *route, const struct chain *chain);
+[[nodiscard]] bool discard_chain(const char *file, const char *route, const char *keep);
 bool edit_chain(struct chain *chain, const char *command, const char *value);
 /* The host only needs the native graph descriptions, not libsndfile or storage. */
 /* NULL graphs validates settings only, including inactive and hidden EQ layers.

@@ -5,6 +5,10 @@
 #include <string.h>
 
 enum { MAX_BANDS = 32, GRAPHIC_BANDS = 10 };
+constexpr double BAND_MIN_Q = 0.1;
+constexpr double BAND_MAX_Q = 20;
+constexpr double PASS_MAX_Q = 2;
+constexpr double BAND_MAX_DB = 24;
 
 enum shape { PEAK, LOW_SHELF, HIGH_SHELF, HIGH_PASS, LOW_PASS, NOTCH, SHAPES };
 static const char *const band_kinds[] = { "pk", "ls", "hs", "hp", "lp", "no" };
@@ -26,15 +30,16 @@ static inline bool has_gain(enum shape type)
 static inline double max_q(enum shape type)
 {
     /* Pass filters can boost at cutoff by 20 log10(Q) despite having no gain control. */
-    return type == HIGH_PASS || type == LOW_PASS ? 2 : 20;
+    return type == HIGH_PASS || type == LOW_PASS ? PASS_MAX_Q : BAND_MAX_Q;
 }
 
 static inline bool valid_band(enum shape type, double hz, double db, double q)
 {
-    if (type == SHAPES || !(q >= 0.1 && q <= max_q(type))) return false;
+    if (type == SHAPES || !(q >= BAND_MIN_Q && q <= max_q(type))) return false;
     /* Keep the new biquads away from float-rounded poles at DC and Nyquist. */
     if (!has_gain(type)) return hz >= 20 && hz <= 20000 && db == 0;
-    return hz > 0 && hz < 22050 && (float)hz > 0 && (float)hz < 22050 && db >= -24 && db <= 24;
+    return hz > 0 && hz < 22050 && (float)hz > 0 && (float)hz < 22050 &&
+           db >= -BAND_MAX_DB && db <= BAND_MAX_DB;
 }
 
 /* An AutoEq export rounds both low centres and every Q. Never silently
