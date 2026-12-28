@@ -320,6 +320,7 @@ an `output` record and `ROUTE` from `route` or successful activation.
 | `list` | One `DESTINATION<TAB>node.name` line per output. Use `snapshot` for display labels. |
 | `presets` | One name per line, offline without PipeWire. Missing directory means empty; inaccessible storage can fail. |
 | `graphic-presets` | List the eight [built-in graphic presets](#built-in-graphic-presets) offline. One `ID<TAB>BANDS` record per line. |
+| `check-autoeq PATH` | Validate an [AutoEq profile](#parametric-eq) offline. Print `eq` or `graphic` on success, without applying or saving anything. |
 | `autostart status`, `autostart enable`, `autostart disable` | Read or change [Start at Login](#start-at-login). Print `enabled` or `disabled` without touching the current route. |
 | `bypass-guard status`, `bypass-guard enable`, `bypass-guard disable` | Read or change the global [bypass guard](#bypass-guard) offline. Print `enabled` or `disabled`. |
 | `applications`, `applications exclude KEY`, `applications restore KEY` | List playback apps and [saved exclusions](#application-exclusions), optionally changing one first. |
@@ -389,7 +390,15 @@ the cutoff, up to about +6.3 dB at Q 2. Notch starts at Q 10; higher Q narrows
 the cut. The preview shows the ideal curve. Actual notch depth varies with
 frequency and sample rate; do not assume total cancellation.
 
-`ROUTE autoeq PATH` accepts AutoEq text and a limited set of Equalizer APO-style
+Use `tonewoodctl check-autoeq /absolute/path/to/profile.txt` to check a file
+without a route, `XDG_RUNTIME_DIR` or a PipeWire server. Exit 0 prints one line:
+`eq` (Parametric) or `graphic` ([10-Band](#ten-band-graphic-eq)). On rejection,
+exit 1 leaves stdout empty. Both checking and importing report the first profile
+error on stderr, with a one-based physical line number when applicable. Blank
+and comment lines count. A check validates the file only, not a live route;
+`ROUTE autoeq PATH` reads and validates the file again when applying it.
+
+Both commands accept AutoEq text and a limited set of Equalizer APO-style
 lines, not arbitrary APO configurations. Use `Preamp:` (−24…0 dB), then
 consecutively numbered active filters with the same limits as above:
 
@@ -405,9 +414,12 @@ Filter 4: ON PK Fc 100 Hz Gain 2 dB Q 1
 `HP`/`LP` default to Q 0.70710678 when omitted. `HPQ`, `LPQ` and `NO` require
 explicit `Q`; the [APO default](https://sourceforge.net/p/equalizerapo/code/ci/main/tree/filters/BiQuadFilterFactory.cpp)
 for a bare notch is 30, outside the supported range. Unsupported filters reject
-the whole import. Files must be under 16 KiB. LF and CRLF are accepted, with
-one optional UTF-8 BOM at the very start. Blank lines and whole `#` comment
-lines may start with spaces or tabs. Inline comments are errors.
+the whole import. Files must be nonempty and under 16 KiB, without NUL bytes.
+LF and CRLF are accepted, with one optional UTF-8 BOM at the very start. Blank
+lines and whole `#` comment lines may start with spaces or tabs. Inline comments
+are errors. Match the case shown and use single spaces between fields, without
+leading or trailing whitespace. Numbers use decimal digits, an optional leading
+minus and an optional fractional part with digits on both sides of the point.
 
 ### Dynamic Compression
 

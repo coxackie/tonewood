@@ -44,8 +44,17 @@ static void same(Layer actual, Layer expected)
     EQ(actual.bands, expected.bands);
 }
 
+static void check_profile(const char *path, bool graphic)
+{
+    g_auto(Result) r = command(ARGS("env", "-i", controller, "check-autoeq", path), 4);
+    EQ(r.err, "");
+    assert(r.status == 0);
+    EQ(r.out, graphic ? "graphic\n" : "eq\n");
+}
+
 static Snapshot *imported(const char *route, const char *path, bool graphic)
 {
+    check_profile(path, graphic);
     g_autoptr(Snapshot) before = snapshot();
     apply(route, "autoeq", path);
     Snapshot *after = snapshot();
@@ -115,9 +124,17 @@ static void autoeq_variants(const char *route)
     apply(route, "graphic", "off");
 }
 
-static void reject_import(const char *route, GBytes *before, const char *path)
+static void reject_import(const char *route, GBytes *before, const char *path, const char *reason)
 {
-    reject(NULL, route, "autoeq", path);
+    g_auto(Result) check = command(ARGS("env", "-i", controller, "check-autoeq", path), 4);
+    g_auto(Result) edit = command(ARGS(controller, route, "autoeq", path), 9);
+    assert(check.status == 1 && edit.status == 1);
+    EQ(check.out, "");
+    EQ(edit.out, "");
+    EQ(check.err, edit.err);
+    if (!strstr(check.err, reason)) g_error("Expected %s, got %s", reason, check.err);
+    assert(g_str_has_prefix(check.err, "tonewoodctl: AutoEQ") && !strstr(check.err, path));
+    EQ(strchr(check.err, '\n'), "\n");
     unchanged(SELECTION, before);
 }
 
@@ -139,30 +156,48 @@ static void invalid(const char *route)
         g_autoptr(GString) bad = g_string_new(text);
         assert(g_string_replace(bad, edits[i].from, edits[i].to, 0));
         write_text(SOURCE, bad->str);
-        reject_import(route, before, SOURCE);
+        reject_import(route, before, SOURCE, "AutoEQ line ");
     }
     g_autoptr(GString) many = g_string_new("Preamp: 0 dB\n");
-    for (int i = 1; i <= 33; i++)
+    for (int i = 1; i <= 32; i++)
         g_string_append_printf(many, "Filter %d: ON PK Fc 100 Hz Gain 0 dB Q 1\n", i);
+    write_text(SOURCE, many->str);
+    check_profile(SOURCE, false);
+    g_string_append(many, "Filter 33: ON PK Fc 100 Hz Gain 0 dB Q 1\n");
     g_autofree char *junk = g_strconcat(text, "\ninvalid", NULL);
     g_autofree char *mixed = g_strconcat(text, "\nGraphicEQ: 20 1", NULL);
-    const char *bad[] = { "# only\r\n \t\r\n", "Preamp: 0 dB\n# no bands", junk, mixed, many->str };
+    const struct { const char *text, *reason; } bad[] = {
+        { "", "nonempty" }, { "# only\r\n \t\r\n", "missing Preamp:" },
+        { "Preamp: 0 dB\n# no bands", "at least one filter" },
+        { junk, "line 13: expected Filter 11: ON" }, { mixed, "line 13: GraphicEQ:" },
+        { many->str, "line 34: at most 32" },
+        { BOM "# header\r\n\r\nPreamp: -25 dB\r\n# later " BOM, "line 3: expected Preamp:" },
+        { "Preamp: 0 dB\r\n\t# note\r\n\r\nFilter 2: ON HP Fc 20 Hz", "line 4: expected Filter 1: ON" },
+        { "Preamp: 0 dB\nFilter 1: ON PK Fc 100 Hz Gain 24.1 dB Q 1", "line 2: Gain" },
+        { "Preamp: 0 dB\nFilter 1: ON PK Fc 22049.9999 Hz Gain 0 dB Q 1", "line 2: Fc" },
+        { "Preamp: 0 dB\nFilter 1: ON HP Fc 20 Hz\n# " BOM, "line 3: only one UTF-8 BOM" }
+    };
     for (size_t i = 0; i < G_N_ELEMENTS(bad); i++) {
-        write_text(SOURCE, bad[i]);
-        reject_import(route, before, SOURCE);
+        write_text(SOURCE, bad[i].text);
+        reject_import(route, before, SOURCE, bad[i].reason);
     }
     g_autoptr(GString) comment = g_string_new(text);
     g_string_append(comment, "\n#");
     assert(g_file_set_contents(SOURCE, comment->str, comment->len + 1, NULL)); /* embedded NUL */
-    reject_import(route, before, SOURCE);
-    while (comment->len < 16384) g_string_append_c(comment, 'x');
+    reject_import(route, before, SOURCE, "line 13: unexpected NUL");
+    while (comment->len < 16383) g_string_append_c(comment, 'x');
     write_text(SOURCE, comment->str);
-    reject_import(route, before, SOURCE);
+    check_profile(SOURCE, false);
+    g_string_append_c(comment, 'x');
+    write_text(SOURCE, comment->str);
+    reject_import(route, before, SOURCE, "under 16 KiB");
     write_text(SOURCE, text);
-    reject_import(route, before, "profile.txt");
+    reject_import(route, before, "profile.txt", "absolute file path");
+    reject_import(route, before, "/tmp", "regular file");
     assert(!unlink(SOURCE) && !symlink(PROFILE, SOURCE));
-    reject_import(route, before, SOURCE);
+    reject_import(route, before, SOURCE, "symbolic link");
     assert(!unlink(SOURCE));
+    reject_import(route, before, SOURCE, "No such file");
     puts("  Invalid profiles preserved the previous chain");
 }
 
@@ -393,5 +428,10 @@ int main(int argc, char **argv)
     assert(!setenv("XDG_CONFIG_HOME", "/tmp/.config", 1) && !setenv("XDG_DATA_HOME", DATA, 1));
     assert(argc == 1);
     write_eq_fixtures();
+    check_profile(PROFILE, false);
+    check_profile(FIXED, true);
+    reject("usage:", "check-autoeq");
+    reject("usage:", "check-autoeq", PROFILE, FIXED);
+    assert(!g_file_test(RUNTIME, G_FILE_TEST_EXISTS) && !g_file_test(".config/tonewood", G_FILE_TEST_EXISTS));
     profiles();
 }

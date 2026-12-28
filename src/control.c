@@ -52,7 +52,7 @@ struct session {
     int seq, pidfd, lock, notify_fd;
     bool done, failed, bound, running, changed, unlocked, unknown, snapshot;
     bool watching, untargeted, stale, helper, pending;
-    bool updated, incompatible, supervised;
+    bool updated, incompatible, supervised, import_error;
     uint32_t helper_fd, modules;
     char protocol[32];
     struct pw_client *watch_owner;
@@ -1127,7 +1127,8 @@ static bool control(struct session *s, const char *command, const char *value)
             return false;
         }
     } else if (edit && !edit_chain(&c, command, value)) {
-        fprintf(stderr, "tonewoodctl: invalid %s command or input\n", command);
+        s->import_error = value && spa_streq(command, "autoeq");
+        if (!s->import_error) fprintf(stderr, "tonewoodctl: invalid %s command or input\n", command);
         return false;
     }
     struct graphs g;
@@ -1468,6 +1469,7 @@ int main(int argc, char **argv)
         return autostart(argc == 3 ? argv[2] : NULL);
     if (argc < 2 || argc > 5) {
         fputs("usage: tonewoodctl --version | list | presets | graphic-presets | status | snapshot | watch | follow\n"
+              "       tonewoodctl check-autoeq PATH\n"
               "       tonewoodctl autostart status|enable|disable\n"
               "       tonewoodctl bypass-guard status|enable|disable\n"
               "       tonewoodctl applications [exclude|restore KEY]\n"
@@ -1483,6 +1485,19 @@ int main(int argc, char **argv)
     if (argc == 2 && spa_streq(argv[1], "--version")) {
         puts("tonewoodctl " APP_VERSION);
         return EXIT_SUCCESS;
+    }
+    if (spa_streq(argv[1], "check-autoeq")) {
+        if (argc != 3) {
+            fputs("usage: tonewoodctl check-autoeq PATH\n", stderr);
+            return EXIT_FAILURE;
+        }
+        struct chain c = {0};
+        if (!import_autoeq(argv[2], &c)) return EXIT_FAILURE;
+        if (!valid_chain(&c)) {
+            fputs("tonewoodctl: AutoEQ: invalid equaliser settings\n", stderr);
+            return EXIT_FAILURE;
+        }
+        return puts(c.graphic_enabled ? "graphic" : "eq") >= 0 && !fflush(stdout) ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     if (argc == 2 && spa_streq(argv[1], "graphic-presets"))
         return list_graphic_presets() ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -1540,7 +1555,7 @@ int main(int argc, char **argv)
         fputs("tonewoodctl: cannot monitor PipeWire outputs\n", stderr);
     else if (s.snapshot && !discovered)
         fputs("tonewoodctl: cannot connect to or enumerate PipeWire\n", stderr);
-    else if (!ok && !s.snapshot)
+    else if (!ok && !s.snapshot && !s.import_error)
         fputs("tonewoodctl: command rejected or route not confirmed\n", stderr);
     return ok ? (s.pending ? 2 : EXIT_SUCCESS) : EXIT_FAILURE;
 }

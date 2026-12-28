@@ -1257,6 +1257,13 @@ static void imports(struct view *v)
     g_assert_true(gtk_widget_is_ancestor(import, widget(v, "equalizer")));
     choose_file(v, import, NULL);
     check_layers(v, TRUE, TRUE);
+    g_assert_true(g_file_set_contents("/tmp/invalid.txt", "# profile\nPreamp: -3 dB\nFilter 1: ON NO Fc 50 Hz\n", -1, NULL));
+    choose_file(v, import, "/tmp/invalid.txt");
+    const char *error = adw_alert_dialog_get_body(ADW_ALERT_DIALOG(dialog(v)));
+    g_assert_nonnull(strstr(error, "AutoEQ line 3: notch needs an explicit Q"));
+    g_assert_null(strchr(error, '\n'));
+    adw_dialog_force_close(dialog(v));
+    check_layers(v, TRUE, TRUE);
     graphic_presets(v);
     choose_file(v, import, "/tmp/graphic.txt");
     g_assert_null(adw_application_window_get_visible_dialog(ADW_APPLICATION_WINDOW(v->window)));

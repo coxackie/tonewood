@@ -152,12 +152,17 @@ static void extended_filters(int rate)
     g_autoptr(GString) grid = g_string_new(GRAPHIC);
     assert(g_string_replace(grid, "pk:31.25:1.5", "no:31.25:0", 1));
     reject(NULL, route, "graphic", grid->str);
-    const char *invalid[] = { "NO Fc 50 Hz", "NO Fc 50 Hz Q 30", "LPQ Fc 500 Hz", "HPQ Fc 50 Hz Q 3",
-                              "HP Fc 30 Hz Gain 0 dB Q 1", "NO Fc 50 Hz Q 2 extra", "LP Fc 10 Hz" };
+    const struct { const char *filter, *reason; } invalid[] = {
+        { "NO Fc 50 Hz", "line 2: notch needs an explicit Q" }, { "NO Fc 50 Hz Q 30", "line 2: Q must be 0.1 to 20" },
+        { "LPQ Fc 500 Hz", "line 2: expected Q" }, { "HPQ Fc 50 Hz Q 3", "line 2: Q must be 0.1 to 2" },
+        { "HP Fc 30 Hz Gain 0 dB Q 1", "line 2: omit Gain" }, { "NO Fc 50 Hz Q 2 extra", "line 2: expected Q" },
+        { "LP Fc 10 Hz", "line 2: Fc must be 20 to 20000" }
+    };
     for (size_t i = 0; i < G_N_ELEMENTS(invalid); i++) {
-        g_autofree char *input = g_strconcat(PREFIX, invalid[i], "\n", NULL);
+        g_autofree char *input = g_strconcat(PREFIX, invalid[i].filter, "\n", NULL);
         write_text(FILTERS, input);
-        reject(i ? NULL : "explicit Q", route, "autoeq", FILTERS);
+        reject(invalid[i].reason, "check-autoeq", FILTERS);
+        reject(invalid[i].reason, route, "autoeq", FILTERS);
     }
     unchanged(before);
     deactivate(route);
