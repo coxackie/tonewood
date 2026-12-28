@@ -41,14 +41,15 @@ export function parseSnapshot(text) {
 }
 
 export function run(dir, ...args) {
-    const proc = Gio.Subprocess.new([`${dir}/tonewoodctl`, ...args],
-        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+    const bypass = args[1] === 'bypass' || args[1] === 'restore';
+    const proc = Gio.Subprocess.new([`${dir}/tonewoodctl`, ...args], Gio.SubprocessFlags.STDOUT_PIPE |
+        (bypass ? Gio.SubprocessFlags.STDERR_PIPE : Gio.SubprocessFlags.STDERR_SILENCE));
     return new Promise((resolve, reject) => {
         proc.communicate_utf8_async(null, null, (child, result) => {
             try {
-                const [, text] = child.communicate_utf8_finish(result);
+                const [, text, error] = child.communicate_utf8_finish(result);
                 if (!child.get_successful())
-                    throw new Error('Controller command failed');
+                    throw new Error(error || 'Controller command failed');
                 resolve(text);
             } catch (e) {
                 reject(e);

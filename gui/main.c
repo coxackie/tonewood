@@ -485,6 +485,27 @@ static gboolean edit_confirmed(struct view *v, const struct snapshot *s)
            (float)g_ascii_strtod(db, NULL) == (float)g_ascii_strtod(v->edit_sent, NULL);
 }
 
+static void playback_preferences(GtkWindow *window)
+{
+    preferences_show(window, "general");
+}
+
+/* Translate only known diagnostics for display. The next snapshot determines state. */
+static const char *pause_guidance(const char *command, const char *error)
+{
+    gboolean bypass = g_str_equal(command, "bypass");
+    if (!bypass && !g_str_equal(command, "restore"))
+        return NULL;
+    if (strstr(error, "tonewoodctl: pause playback before bypassing or restoring multiple effects"))
+        return bypass ? "Bypassing multiple effects can cause a sudden change in volume. Pause all audio and try again." :
+                        "Restoring multiple effects can cause a sudden change in volume. Pause all audio and try again.";
+    if (strstr(error, "tonewoodctl: current processing not confirmed; pause playback before recovery"))
+        return "The current effects could not be confirmed. Pause all audio before recovering them.";
+    if (strstr(error, "tonewoodctl: cannot read the bypass guard setting; pause playback first"))
+        return "The bypass preference could not be read. Pause all audio and try again.";
+    return NULL;
+}
+
 static void finished(struct view *v, const char *output, const char *error)
 {
     if (!gtk_window_get_application(v->window))
@@ -513,10 +534,16 @@ static void finished(struct view *v, const char *output, const char *error)
     if (error) {
         if (v->edit_sent)
             stop_editing(v);
-        const char *title = g_str_equal(v->pending, "verify") ? "Controls Not Verified" :
-                            "Change Not Confirmed";
-        AdwAlertDialog *alert = ADW_ALERT_DIALOG(adw_alert_dialog_new(title, error));
+        const char *guidance = pause_guidance(v->pending, error);
+        const char *title = guidance ? "Pause Playback First" :
+                            g_str_equal(v->pending, "verify") ? "Controls Not Verified" : "Change Not Confirmed";
+        AdwAlertDialog *alert = ADW_ALERT_DIALOG(adw_alert_dialog_new(title, guidance ? guidance : error));
         adw_alert_dialog_add_response(alert, "close", "_Close");
+        if (guidance) {
+            adw_alert_dialog_add_response(alert, "preferences", "_Preferences");
+            g_signal_connect_object(alert, "response::preferences", G_CALLBACK(playback_preferences),
+                                    v->window, G_CONNECT_SWAPPED);
+        }
         adw_dialog_present(ADW_DIALOG(alert), GTK_WIDGET(v->window));
     } else if (g_str_equal(v->pending, "verify"))
         toast(v, "Controls matched during playback");
@@ -1097,7 +1124,7 @@ static void action(GSimpleAction *item, GVariant *parameter, gpointer data)
     if (g_str_equal(name, "quit"))
         gtk_window_close(v->window);
     else if (g_str_equal(name, "preferences"))
-        preferences_show(v->window);
+        preferences_show(v->window, NULL);
     else if (g_str_equal(name, "about"))
         adw_show_about_dialog(GTK_WIDGET(v->window), "application-name", DISPLAY_NAME, "application-icon", APP_ID,
                               "version", APP_VERSION, "license-type", GTK_LICENSE_GPL_3_0_ONLY,
@@ -1193,12 +1220,29 @@ static void activate(GtkApplication *app, struct view *v)
     gtk_window_present(v->window);
 }
 
+static int command_line(GApplication *app, GApplicationCommandLine *line, struct view *v)
+{
+    g_application_activate(app);
+    if (g_variant_dict_contains(g_application_command_line_get_options_dict(line), "preferences"))
+        playback_preferences(v->window);
+    return 0;
+}
+
+static AdwApplication *create_application(struct view *v)
+{
+    AdwApplication *app = adw_application_new(APP_ID, G_APPLICATION_HANDLES_COMMAND_LINE);
+    g_application_add_main_option(G_APPLICATION(app), "preferences", 0, G_OPTION_FLAG_NONE, G_OPTION_ARG_NONE,
+                                  "Open Preferences", NULL);
+    g_signal_connect(app, "command-line", G_CALLBACK(command_line), v);
+    g_signal_connect(app, "activate", G_CALLBACK(activate), v);
+    return app;
+}
+
 int main(int argc, char **argv)
 {
     struct view v = {0};
     g_set_application_name(DISPLAY_NAME);
-    g_autoptr(AdwApplication) app = adw_application_new(APP_ID, G_APPLICATION_DEFAULT_FLAGS);
-    g_signal_connect(app, "activate", G_CALLBACK(activate), &v);
+    g_autoptr(AdwApplication) app = create_application(&v);
     int result = g_application_run(G_APPLICATION(app), argc, argv);
     g_clear_handle_id(&v.refresh_id, g_source_remove);
     g_clear_object(&v.watch);

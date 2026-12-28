@@ -205,7 +205,7 @@ static void setup_switch(GtkBuilder *ui, GtkWindow *window, struct switch_settin
     g_signal_connect(s->row, "notify::active", G_CALLBACK(setting_changed), s);
 }
 
-void preferences_show(GtkWindow *window)
+void preferences_show(GtkWindow *window, const char *page)
 {
     struct preferences *p = g_object_get_data(G_OBJECT(window), "preferences");
     if (!p->dialog) {
@@ -227,6 +227,8 @@ void preferences_show(GtkWindow *window)
             "Could not confirm the bypass guard setting");
         applications_setup(ui);
     }
+    if (page)
+        adw_preferences_dialog_set_visible_page_name(p->dialog, page);
     request_setting(&p->login, "status");
     request_setting(&p->guard, "status");
     adw_dialog_present(ADW_DIALOG(p->dialog), GTK_WIDGET(window));

@@ -41,9 +41,8 @@ int main(int argc, char **argv)
     GtkWindow *window = GTK_WINDOW(adw_window_new());
     preferences_init(window);
     gtk_window_present(window);
-    preferences_show(window);
+    preferences_show(window, "applications");
     AdwPreferencesDialog *dialog = ADW_PREFERENCES_DIALOG(adw_window_get_visible_dialog(ADW_WINDOW(window)));
-    adw_preferences_dialog_set_visible_page_name(dialog, "applications");
     GtkWidget *page = GTK_WIDGET(adw_preferences_dialog_get_visible_page(dialog));
     g_assert_nonnull(find(page, "Exclusions"));
     if (g_str_equal(argv[1], "empty"))
@@ -53,7 +52,7 @@ int main(int argc, char **argv)
     else {
         adw_switch_row_set_active(row(page, FALSE), TRUE);
         adw_dialog_force_close(ADW_DIALOG(dialog));
-        preferences_show(window);
+        preferences_show(window, NULL);
         row(page, TRUE);
         GtkWidget *button = wait_for(page, "Refresh application list");
         g_assert_cmpstr(gtk_button_get_icon_name(GTK_BUTTON(button)), ==, "view-refresh-symbolic");

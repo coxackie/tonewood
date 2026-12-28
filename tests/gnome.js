@@ -120,7 +120,7 @@ export default class extends Panel {
         const errors = [];
         getSystemSource().connectObject('notification-added', (_source, notification) => {
             if (notification.title === this.metadata.name)
-                errors.push(notification.body);
+                errors.push(notification);
         }, this._button);
         this._engine.toggle();
         await until(() => this._state?.token && !this._busy, 'no usable Follow route');
@@ -177,7 +177,7 @@ export default class extends Panel {
         await settled();
         check(!this._state && !this._engine.sensitive && probe.reads === 1, 'stale controls or repeated read');
         check(probe.writes.length === writes, 'acted without a fresh snapshot');
-        check(errors.length === 1 && errors[0] === 'Could not read the current audio state.', 'persistent read error');
+        check(errors.length === 1 && errors[0].body === 'Could not read the current audio state.', 'persistent read error');
         probe.fail = false;
         middle.emit('recognize');
         await settled();
@@ -186,11 +186,27 @@ export default class extends Panel {
         probe.rejectWrite = true;
         this._bypass.toggle();
         await settled();
-        probe.rejectWrite = false;
-        check(errors.length === 2 && errors[1].includes('Pause playback'), 'missing bypass refusal guidance');
+        check(errors.length === 2 && errors[1].body.includes('Pause playback') && !this._notice,
+            'generic failure was mistaken for a guard refusal');
         check(probe.writes.length === writes + 1 && !this._bypass.state && !this._state.bypass,
             'refused bypass was replayed or left the switch on');
+        probe.rejectWrite = false;
+        GLib.file_set_contents('/tmp/guard', '');
+        await until(() => this._state?.follow === 'ready' && !this._busy, 'no playback for guarded bypass');
+        const preferences = () => GLib.file_test('/tmp/preferences', GLib.FileTest.EXISTS);
+        middle.emit('recognize');
+        await settled();
+        check(errors.length === 3 && errors[2].body.includes('Preferences') && !preferences(),
+            'missing guard notification or launched without a click');
+        errors[2].activate();
+        await until(preferences, 'notification did not launch the Preferences desktop action');
+        check(!this._notice && !this._state.bypass && probe.writes.length === writes + 2, 'guard replayed');
+        await settled();
+        this._bypass.toggle();
+        await settled();
+        check(errors.length === 4 && errors[3] === this._notice, 'menu guard notification missing');
         this.disable();
+        check(!this._notice, 'actionable notification survived disable');
         check((await read()).token === token, 'extension removal changed the route');
         super.enable();
         await settled();

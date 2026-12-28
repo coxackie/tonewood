@@ -177,7 +177,9 @@ Open **Preferences** with `Ctrl+,`.
   still switch a single graph, such as both EQ layers together, plus Input
   Gain and Output Limiter. Tonewood never pauses players for you. This applies
   to all outputs, including changes from the Shell menu and
-  [`tonewoodctl`](CONTROL.md#bypass-guard).
+  [`tonewoodctl`](CONTROL.md#bypass-guard). If a change is blocked, choose
+  **Preferences** in the dialog or click the Shell notification to open this
+  page. Opening it does not change the setting or retry the switch.
 - **General → Startup → Start at Login:** off by default. Enable it to start
   System Output at the next graphical login without GTK. Changing it does not
   start or stop the current engine. While enabled, installed clients also use

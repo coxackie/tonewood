@@ -9,3 +9,8 @@ Terminal=false
 Categories=AudioVideo;Audio;Mixer;GTK;
 Keywords=Audio;EQ;Equalizer;AutoEq;PipeWire;Convolution;
 StartupNotify=true
+Actions=preferences;
+
+[Desktop Action preferences]
+Name=Preferences
+Exec=@GUI@ --preferences

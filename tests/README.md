@@ -220,14 +220,16 @@ sh tests/run-isolated applications --gui  # separate Preferences → Application
 sh tests/run-isolated gnome               # Shell extension only
 ```
 
-Choose at most one `gui` flag. The [full GTK run](check-gui.c) also checks
+Choose at most one `gui` flag. `--preferences` tests first and repeated desktop
+launches on a private bus. The [full GTK run](check-gui.c) also checks
 reconnection, per-output settings and server loss. Closing the window must
 leave processing intact; killing the client must release its `watch` process.
 [Applications](applications-gtk.c) adds GTK checks to the policy suite,
 including reopening Preferences during a write.
 The [Shell driver](check-gnome.c) stages the extension and uses [Clutter
 signals](gnome.js) and [injected snapshots](gnome-controller.js) to check
-icons, gestures, stale controls, refused bypass, notifications and teardown,
+icons, gestures and stale controls. A real guard refusal during synthetic
+playback tests notification activation against the staged Preferences action,
 not physical input.
 
 ## User service supervision

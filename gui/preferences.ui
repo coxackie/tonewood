@@ -7,6 +7,7 @@
     <property name="search-enabled">False</property>
     <child>
       <object class="AdwPreferencesPage">
+        <property name="name">general</property>
         <property name="title">General</property>
         <property name="icon-name">preferences-system-symbolic</property>
         <child>

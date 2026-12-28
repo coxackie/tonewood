@@ -490,8 +490,8 @@ static void guard_command(const char *action, const char *expected)
 
 static void switch_preferences(struct view *v)
 {
-    invoke(v, "preferences", NULL);
-    AdwPreferencesPage *page = adw_preferences_dialog_get_visible_page(ADW_PREFERENCES_DIALOG(dialog(v)));
+    AdwPreferencesDialog *prefs = ADW_PREFERENCES_DIALOG(dialog(v));
+    AdwPreferencesPage *page = adw_preferences_dialog_get_visible_page(prefs);
     g_assert_cmpstr(adw_preferences_page_get_title(page), ==, "General");
     GtkWidget *label = find_control(GTK_WIDGET(page), GTK_TYPE_LABEL, "Start at Login");
     AdwSwitchRow *login = ADW_SWITCH_ROW(gtk_widget_get_ancestor(label, ADW_TYPE_SWITCH_ROW));
@@ -539,10 +539,17 @@ static void switch_preferences(struct view *v)
     invoke(v, "preferences", NULL);
     wait_switch(login, TRUE);
     wait_switch(guard, FALSE);
-    adw_dialog_force_close(dialog(v));
+    adw_preferences_dialog_set_visible_page_name(prefs, "applications");
     guard_command("enable", "enabled\n");
     g_assert_true(g_file_set_contents("/tmp/login-state", "masked\n", -1, NULL));
-    invoke(v, "preferences", NULL);
+    /* A second desktop launch must target the existing dialog, not open another window. */
+    g_autoptr(GSubprocess) launch = g_subprocess_new(G_SUBPROCESS_FLAGS_NONE, NULL,
+                                                    "/proc/self/exe", "--preferences", NULL);
+    g_assert_nonnull(launch);
+    while (adw_preferences_dialog_get_visible_page(prefs) != page)
+        g_main_context_iteration(NULL, TRUE);
+    g_assert_true(g_subprocess_wait_check(launch, NULL, NULL));
+    g_assert_true(dialog(v) == ADW_DIALOG(prefs));
     while (adw_switch_row_get_active(login))
         g_main_context_iteration(NULL, TRUE);
     g_assert_false(gtk_widget_get_sensitive(GTK_WIDGET(login)));
@@ -2106,6 +2113,31 @@ static void load_preset(struct view *v, const char *name)
     g_assert_cmpstr(preset_label(v), ==, name);
 }
 
+static void guarded_bypass(struct view *v)
+{
+    guard_command("enable", "enabled\n");
+    for (int bypassed = 1; bypassed >= 0; bypassed--) {
+        field_event(v, "play-effects", "check", "cached");
+        click(v, "bypass");
+        settle(v);
+        AdwAlertDialog *alert = ADW_ALERT_DIALOG(dialog(v));
+        g_assert_cmpstr(adw_alert_dialog_get_heading(alert), ==, "Pause Playback First");
+        const char *body = adw_alert_dialog_get_body(alert);
+        g_assert_nonnull(strstr(body, bypassed ? "Restoring" : "Bypassing"));
+        g_assert_null(strstr(body, "tonewoodctl"));
+        g_signal_emit_by_name(find_control(GTK_WIDGET(alert), GTK_TYPE_BUTTON, "_Preferences"), "clicked");
+        AdwPreferencesDialog *prefs = ADW_PREFERENCES_DIALOG(dialog(v));
+        g_assert_cmpstr(adw_preferences_dialog_get_visible_page_name(prefs), ==, "general");
+        GtkWidget *label = find_control(GTK_WIDGET(prefs), GTK_TYPE_LABEL, "Pause for Complex Bypass Changes");
+        wait_switch(ADW_SWITCH_ROW(gtk_widget_get_ancestor(label, ADW_TYPE_SWITCH_ROW)), TRUE);
+        adw_dialog_force_close(ADW_DIALOG(prefs));
+        check_bypass(v, bypassed);
+        field_event(v, "stop", "check", "pending");
+        bypass_click(v, !bypassed);
+    }
+    guard_command("disable", "disabled\n");
+}
+
 static void crossfeed_controls(struct view *v)
 {
     GtkSwitch *toggle = GTK_SWITCH(widget(v, "crossfeed"));
@@ -2131,6 +2163,7 @@ static void crossfeed_controls(struct view *v)
     g_assert_true(gtk_widget_is_focus(GTK_WIDGET(toggle)));
     g_assert_true(enabled(v->state, "crossfeed"));
     g_assert_cmpstr(field(v->state, "crossfeed_profile"), ==, "default");
+    guarded_bypass(v);
     g_assert_true(gtk_widget_grab_focus(GTK_WIDGET(profile)));
     GtkWidget *focus = gtk_window_get_focus(v->window);
     gtk_drop_down_set_selected(profile, 1);
@@ -3055,13 +3088,19 @@ int main(int argc, char **argv)
         return 0;
     }
     g_assert_cmpint(argc, ==, 2);
+    if (g_str_equal(argv[1], "--preferences"))
+        return application_main(argc, argv);
     scenario = argv[1];
     struct view v = {0};
-    g_autoptr(AdwApplication) app = adw_application_new(APP_ID, G_APPLICATION_NON_UNIQUE);
+    g_autoptr(AdwApplication) app = create_application(&v);
     g_application_set_resource_base_path(G_APPLICATION(app), "/io/github/coxackie/Tonewood");
-    g_signal_connect(app, "activate", G_CALLBACK(activate), &v);
+    gboolean preferences = g_str_equal(scenario, "preferences");
+    if (preferences)
+        argv[1] = "--preferences";
+    else
+        g_application_set_flags(G_APPLICATION(app), G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_NON_UNIQUE);
     g_idle_add(drive, &v);
-    int result = g_application_run(G_APPLICATION(app), 1, argv);
+    int result = g_application_run(G_APPLICATION(app), preferences ? 2 : 1, argv);
     g_clear_handle_id(&v.refresh_id, g_source_remove);
     g_clear_object(&v.watch);
     g_clear_weak_pointer(&v.editor);

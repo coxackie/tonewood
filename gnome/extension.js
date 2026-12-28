@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
@@ -114,6 +115,34 @@ export default class extends Extension {
         return Shell.AppSystem.get_default().lookup_app(this.metadata['desktop-id']);
     }
 
+    _bypassError(command, error) {
+        const {name} = this.metadata;
+        let body;
+        if (error.message.includes('tonewoodctl: pause playback before bypassing or restoring multiple effects'))
+            body = command === 'bypass' ? 'Pause all audio before bypassing multiple effects.'
+                : 'Pause all audio before restoring multiple effects.';
+        else if (error.message.includes('tonewoodctl: current processing not confirmed; pause playback before recovery'))
+            body = 'Current effects not confirmed. Pause all audio before recovery.';
+        else if (error.message.includes('tonewoodctl: cannot read the bypass guard setting; pause playback first'))
+            body = 'Could not read the bypass preference. Pause all audio and try again.';
+        else
+            return Main.notifyError(name, 'Bypass change not confirmed. Pause playback and check the output.');
+
+        if (!this._app()?.app_info.list_actions().includes('preferences'))
+            return Main.notify(name, body);
+
+        this._notice?.destroy();
+        const source = MessageTray.getSystemSource();
+        const notice = this._notice = new MessageTray.Notification({
+            source, title: name, body: `${body} Click to open Preferences.`, isTransient: true,
+        });
+        notice.connect('activated', () => this._app()?.launch_action('preferences', global.get_current_time(), -1));
+        notice.connect('destroy', () => {
+            this._notice = null;
+        });
+        source.addNotification(notice);
+    }
+
     _schedule() {
         clearTimeout(this._timer);
         this._timer = setTimeout(() => {
@@ -171,11 +200,13 @@ export default class extends Extension {
                 state = null;
                 try {
                     await run(libdir, ...args);
-                } catch {
-                    if (this._button === button)
-                        Main.notifyError(name, action === 'engine'
-                            ? 'Change not confirmed. Check the output and settings.'
-                            : 'Bypass change not confirmed. Pause playback and check the output.');
+                } catch (error) {
+                    if (this._button !== button)
+                        return;
+                    if (action === 'engine')
+                        Main.notifyError(name, 'Change not confirmed. Check the output and settings.');
+                    else
+                        this._bypassError(args[1], error);
                 }
                 if (this._button === button)
                     state = parseSnapshot(await run(libdir, 'snapshot'));
@@ -196,6 +227,7 @@ export default class extends Extension {
     }
 
     disable() {
+        this._notice?.destroy();
         clearTimeout(this._timer);
         this._timer = null;
         this._monitor?.cancel();

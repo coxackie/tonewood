@@ -3,6 +3,7 @@
 #include "graph.h"
 #include "audio.h"
 #include "eq.h"
+#include <gio/gio.h>
 #include <glob.h>
 #include <poll.h>
 #include <sndfile.h>
@@ -78,13 +79,24 @@ static void switch_preferences(void)
 {
     assert(!access(BIN "systemctl", X_OK));
     write_text("login-state", "disabled\n");
+    g_autofree char *uuid = RUN("dbus-uuidgen");
+    g_autofree char *account = g_strdup_printf("test:x:%u:%u::/tmp:/bin/sh\n", getuid(), getgid());
+    write_text("/etc/passwd", account);
+    write_text("/etc/machine-id", uuid);
+    /* GTestDBus clears XDG_RUNTIME_DIR on both up and down. Keep the private Broadway socket visible. */
+    g_autofree char *runtime = g_strdup(g_getenv("XDG_RUNTIME_DIR"));
+    g_autoptr(GTestDBus) bus = g_test_dbus_new(G_TEST_DBUS_NONE);
+    g_test_dbus_up(bus);
+    assert(g_setenv("XDG_RUNTIME_DIR", runtime, TRUE));
     pid_t pid = spawn_fds(-1, 1, 2, ARGS("env", "PATH=" BIN, "XDG_CONFIG_HOME=/tmp/preferences",
                                         "G_DEBUG=fatal-criticals", BIN "gui-test", "preferences"));
     g_assert_cmpint(finish(pid, 6), ==, 0);
+    g_test_dbus_down(bus);
+    assert(g_setenv("XDG_RUNTIME_DIR", runtime, TRUE));
     check_file("login-calls", "show\nshow\nenable\nshow\nshow\nshow\ndisable\nshow\nshow\ndisable\nshow\nshow\nshow\n");
     check_file("preferences/tonewood/bypass-guard", "disabled\n");
     assert(access("preferences/tonewood/gtk.conf", F_OK) && errno == ENOENT);
-    puts("GTK: login and bypass guard, in-flight reopen, failed saves, CLI changes and masked service passed");
+    puts("GTK: Preferences launch and reactivation, login, bypass guard, failed saves and CLI changes passed");
 }
 
 /* Count observers across the namespace, including any orphaned by a dead GUI. */
