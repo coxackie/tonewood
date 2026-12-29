@@ -1,20 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <title>Tonewood — Oiled cherry</title>
+  <desc>Five polished cherry resonators with fine grain and inset brass pins.</desc>
   <defs>
-    <linearGradient id="veneer" x2="0" y2="1">
-      <stop stop-color="#ffbe6f"/>
-      <stop offset="1" stop-color="#c64600"/>
+    <linearGradient id="heartwood" x2="0" y2="1">
+      <stop stop-color="#d28b54"/><stop offset=".53" stop-color="#a7552d"/><stop offset="1" stop-color="#803921"/>
     </linearGradient>
-    <linearGradient id="panel" x2="0" y2="1">
-      <stop stop-color="#423d4b"/>
-      <stop offset="1" stop-color="#241f31"/>
+    <linearGradient id="cherry" x2="0" y2="1">
+      <stop stop-color="#f2ac66"/><stop offset=".53" stop-color="#c16a35"/><stop offset="1" stop-color="#a04a27"/>
     </linearGradient>
+    <linearGradient id="sapwood" x2="0" y2="1">
+      <stop stop-color="#ffc981"/><stop offset=".53" stop-color="#e49650"/><stop offset="1" stop-color="#b55d2f"/>
+    </linearGradient>
+    <linearGradient id="satin">
+      <stop stop-color="#ffe6b8" stop-opacity=".15"/><stop offset=".13" stop-color="#ffedc3" stop-opacity=".32"/><stop offset=".26" stop-color="#fff6ce" stop-opacity="0"/><stop offset=".76" stop-color="#5a2110" stop-opacity="0"/><stop offset=".97" stop-color="#542119" stop-opacity=".32"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff1b6"/><stop offset="1" stop-color="#dca053"/>
+    </linearGradient>
+    <g id="brass">
+      <circle cy=".7" r="2.5" fill="#ffdf99" opacity=".36"/>
+      <circle r="2.5" fill="#5f301d" opacity=".9"/>
+      <circle r="1.8" fill="url(#gold)"/>
+    </g>
   </defs>
-  <rect x="12" y="14" width="104" height="104" rx="24" fill="#813d18"/>
-  <rect x="12" y="10" width="104" height="104" rx="24" fill="url(#veneer)"/>
-  <rect x="20" y="18" width="88" height="88" rx="17" fill="url(#panel)"/>
-  <g fill="none" stroke-linecap="round" stroke-width="8">
-    <path d="M36 57v10m14-28v46m14-34v22m14-40v58m14-38v18" stroke="#17131f"/>
-    <path d="M36 55v10m14-28v46m14-34v22m14-40v58m14-38v18" stroke="#ffbe6f"/>
-    <path d="M50 37v12m28-18v20" stroke="#ffe3b1"/>
+  <rect x="12" y="58" width="104" height="11" rx="3" fill="#212631"/>
+  <path d="M16 59h96" stroke="#577079" stroke-width="2"/>
+  <g transform="translate(6 40)">
+    <rect y="4" width="20" height="44" rx="8" fill="#542818"/>
+    <rect width="20" height="44" rx="8" fill="url(#heartwood)"/>
+    <path d="M5 5 C4 16.28 11 24.64 7 40 M14 13 Q16 21.56 12 36" fill="none" stroke="#552515" stroke-width="1.5" stroke-linecap="round" opacity="0.23"/>
+    <path d="M10 8q6 8 2 30" fill="none" stroke="#ffe2ae" stroke-width="1.5" stroke-linecap="round" opacity="0.288"/>
+    <rect width="20" height="44" rx="8" fill="url(#satin)"/>
+    <path d="M3 8q1-6 7-6t7 6" stroke="#fff4ce" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".52"/>
+    <use xlink:href="#brass" x="10" y="22"/>
+  </g>
+  <g transform="translate(30 16)">
+    <rect y="4" width="20" height="92" rx="8" fill="#682e1f"/>
+    <rect width="20" height="92" rx="8" fill="url(#cherry)"/>
+    <path d="M6 10 C12 23.92 3 38.64 8 60.72 Q11 73.6 6 86 M14 5 C18 30.36 8 38.64 14 57.04" fill="none" stroke="#552515" stroke-width="1.5" stroke-linecap="round" opacity="0.23"/>
+    <path d="M10 6C17 22.08 7 40.48 12 58.88 Q16 76.36 13 86" fill="none" stroke="#ffe2ae" stroke-width="1.5" stroke-linecap="round" opacity="0.288"/>
+    <rect width="20" height="92" rx="8" fill="url(#satin)"/>
+    <path d="M3 8q1-6 7-6t7 6" stroke="#fff4ce" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".52"/>
+    <use xlink:href="#brass" x="10" y="46"/>
+  </g>
+  <g transform="translate(54 33)">
+    <rect y="4" width="20" height="58" rx="8" fill="#82371e"/>
+    <rect width="20" height="58" rx="8" fill="url(#sapwood)"/>
+    <path d="M6 8 C9 17.98 2 28.42 8 53 M13 5 Q17 18.56 11 40.6" fill="none" stroke="#552515" stroke-width="1.5" stroke-linecap="round" opacity="0.23"/>
+    <path d="M10 8Q13 20.3 10 43" fill="none" stroke="#ffe2ae" stroke-width="1.5" stroke-linecap="round" opacity="0.288"/>
+    <rect width="20" height="58" rx="8" fill="url(#satin)"/>
+    <path d="M3 8q1-6 7-6t7 6" stroke="#fff4ce" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".52"/>
+    <use xlink:href="#brass" x="10" y="29"/>
+  </g>
+  <g transform="translate(78 8)">
+    <rect y="4" width="20" height="108" rx="8" fill="#682e1f"/>
+    <rect width="20" height="108" rx="8" fill="url(#cherry)"/>
+    <path d="M14 6 C6 25.92 18 43.2 11 66.96 Q6 85.32 10 103 M6 14 C2 34.56 11 49.68 5 71.28" fill="none" stroke="#552515" stroke-width="1.5" stroke-linecap="round" opacity="0.23"/>
+    <path d="M10 7C1 27 15 44.28 7 63.72 Q2 82.08 6 102" fill="none" stroke="#ffe2ae" stroke-width="1.5" stroke-linecap="round" opacity="0.288"/>
+    <rect width="20" height="108" rx="8" fill="url(#satin)"/>
+    <path d="M3 8q1-6 7-6t7 6" stroke="#fff4ce" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".52"/>
+    <use xlink:href="#brass" x="10" y="54"/>
+  </g>
+  <g transform="translate(102 37)">
+    <rect y="4" width="20" height="50" rx="8" fill="#542818"/>
+    <rect width="20" height="50" rx="8" fill="url(#heartwood)"/>
+    <path d="M14 5 C16 16 5 35.5 13 46 M6 11 Q8 20.5 5 38" fill="none" stroke="#552515" stroke-width="1.5" stroke-linecap="round" opacity="0.23"/>
+    <path d="M10 6Q4 30 8 41" fill="none" stroke="#ffe2ae" stroke-width="1.5" stroke-linecap="round" opacity="0.288"/>
+    <rect width="20" height="50" rx="8" fill="url(#satin)"/>
+    <path d="M3 8q1-6 7-6t7 6" stroke="#fff4ce" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".52"/>
+    <use xlink:href="#brass" x="10" y="25"/>
   </g>
 </svg>
