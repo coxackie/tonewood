@@ -75,10 +75,53 @@ static void applications(const char *const argv[], int status, const char *const
     g_assert_cmpuint(g_strv_length(rows), ==, count);
 }
 
-static pid_t play(const char *name, const char *target, const char *identity)
+#define DIRECT "direct", SINK, NAME
+#define PINNED "direct", SPARE, NAME
+#define THROUGH "through", SINK, NAME
+#define BYPASSED "bypassed", SINK, NAME
+
+static Json *active_graph(void)
 {
-    g_autofree char *props = g_strdup_printf("{ node.name = %s application.name = \"" NAME "\" "
-                                         "state.restore-target = false %s }", name, identity);
+    g_autoptr(Json) g = graph();
+    EACH_OBJECT(g, link)
+        if (kind(link, "Link") && g_strcmp0(text(link, "/info/state"), "active")) return NULL;
+    return g_steal_pointer(&g);
+}
+
+/* Unlike applications, consume one occurrence per expected stream. */
+static void streams(const char *const expected[])
+{
+    g_autoptr(Snapshot) s = snapshot();
+    g_autoptr(Json) g = NULL;
+    WAIT(3, (g = active_graph()) != NULL);
+    g_autofree char *before = link_signature(g);
+    g_autofree char *out = RUN(controller, "streams");
+    g_autofree char *after = current_links();
+    EQ(after, before);
+    g_auto(GStrv) rows = g_strsplit(out, "\n", -1);
+    unsigned count = 0;
+    for (; *expected; expected += 3, count++) {
+        const char *label = "";
+        if (*expected[1]) {
+            g_autofree char *key = g_strdup_printf("%u:%" G_GINT64_FORMAT, cookie(g), serial(node(g, expected[1])));
+            label = g_hash_table_lookup(s->outputs, key);
+            assert(label);
+        }
+        g_autofree char *wanted = g_strconcat(*expected, "\t", label, "\t", expected[2], NULL);
+        char **row = rows;
+        while (*row && strcmp(*row, wanted)) row++;
+        if (!*row) g_error("Missing stream '%s' in '%s'", wanted, out);
+        **row = '\0';
+    }
+    if (count) assert(g_str_has_suffix(out, "\n"));
+    g_assert_cmpuint(g_strv_length(rows), ==, count ? count + 1 : 0);
+}
+
+#define play(name, target, identity) play_as(name, target, identity, NAME)
+static pid_t play_as(const char *name, const char *target, const char *identity, const char *label)
+{
+    g_autofree char *props = g_strdup_printf("{ node.name = %s application.name = \"%s\" "
+                                         "state.restore-target = false %s }", name, label, identity);
     return start_cmd("/dev/zero", NULL, ARGS("pw-cat", "-p", "--raw", "--rate", "48000", "--format", "f32",
                      "--channels", "2", "--channel-map", "FL,FR", "--latency", "512", "-P", props,
                      target ? "--target" : "-", target, "-"));
@@ -102,10 +145,16 @@ static void switch_output(Device sink, const char *name)
 static void missing(bool display)
 {
     invalid(NULL);
+    pid_t app = play_as("unlinked", "0", PLAYER, "  ");
+    WAIT(3, has_node("unlinked"));
+    streams(ARGS("unknown", "", ID));
     if (display) gui("missing");
+    stop(app);
+    WAIT(3, !has_node("unlinked"));
     g_autofree char *route = ctl("follow");
     g_autoptr(Snapshot) s = observed("waiting", NULL, NULL);
     EQ(field(s, "route"), route);
+    streams(ARGS(NULL));
     apply(route, "deactivate");
 }
 
@@ -118,6 +167,7 @@ static void live(bool display)
     pid_t first = play("first", NULL, PLAYER), second = play("second", NULL, PLAYER);
     pid_t other = play("other", NULL, BINARY);
     paths("first", SINK, "second", SINK, "other", SINK);
+    streams(ARGS(DIRECT, DIRECT, DIRECT));
     list(INCLUDED, OTHER);
     invalid("include", KEY);
     invalid("exclude");
@@ -126,14 +176,24 @@ static void live(bool display)
     invalid("exclude", "id:a\nb");
 
     g_autofree char *route = ctl("follow");
-    paths("first", EFFECT, "second", EFFECT, "other", EFFECT);
+    paths("first", EFFECT, "second", EFFECT, "other", EFFECT, OUT, SINK);
+    g_autoptr(Snapshot) ready = observed("ready", NULL, NULL);
+    EQ(field(ready, "route"), route);
     list(INCLUDED, OTHER);
     if (display) gui("switch");
     list(INCLUDED, OTHER);
     pid_t explicit = play("explicit", EFFECT, PLAYER), pinned = play("pinned", SPARE, PLAYER);
-    paths("explicit", EFFECT, "pinned", SPARE);
+    paths("first", EFFECT, "second", EFFECT, "other", EFFECT, "explicit", EFFECT, "pinned", SPARE, OUT, SINK);
+    streams(ARGS(THROUGH, THROUGH, THROUGH, THROUGH, PINNED));
     edit("exclude", EXCLUDED, OTHER);
-    paths("first", SINK, "second", SINK, "other", EFFECT, "explicit", EFFECT, "pinned", SPARE);
+    paths("first", SINK, "second", SINK, "other", EFFECT, "explicit", EFFECT, "pinned", SPARE, OUT, SINK);
+    streams(ARGS(DIRECT, DIRECT, THROUGH, THROUGH, PINNED));
+    apply(field(ready, "binding"), "bypass");
+    expect("bypass", "1");
+    streams(ARGS(DIRECT, DIRECT, BYPASSED, BYPASSED, PINNED));
+    if (display) gui("bypassed");
+    apply(field(ready, "binding"), "restore");
+    list(EXCLUDED, OTHER);
     edit("exclude", EXCLUDED, OTHER);
     g_assert_cmpint(pause_count(), ==, 0);
     puts("Exact identity, all occurrences, explicit choices, live exclusion without Pause passed");
@@ -160,9 +220,36 @@ static void live(bool display)
     WAIT(5, file_contains(STATE, KEY));
 }
 
-static void persisted(void)
+static bool split_ready(int channels)
+{
+    g_autoptr(Json) g = graph();
+    return port_id(g, "split", "out", "FL", false) > 0 && port_id(g, "split", "out", "FR", false) > 0 &&
+           links(g, "split", NULL) == channels && links(g, "split", SINK) == (channels >= 1) &&
+           links(g, "split", EFFECT) == (channels == 2);
+}
+
+static void split_stream(bool display)
+{
+    /* Keep this deliberately malformed display name off the other player's exclusion key. */
+    pid_t split = play_as("split", "0", BINARY, "Split\\t<Player>");
+    WAIT(3, split_ready(0));
+    streams(ARGS(DIRECT, THROUGH, "unknown", "", "Split <Player>"));
+    g_autoptr(Json) g = graph();
+    link_ports(port_id(g, "split", "out", "FL", false), port_id(g, SINK, "in", "FL", false));
+    WAIT(3, split_ready(1));
+    streams(ARGS(DIRECT, THROUGH, "unknown", "", "Split <Player>"));
+    link_ports(port_id(g, "split", "out", "FR", false), port_id(g, EFFECT, "in", "FR", false));
+    WAIT(3, split_ready(2));
+    streams(ARGS(DIRECT, THROUGH, "mixed", "", "Split <Player>"));
+    if (display) gui("split");
+    stop(split);
+    WAIT(3, !has_node("split"));
+}
+
+static void persisted(bool display)
 {
     list(EXCLUDED);
+    streams(ARGS(NULL));
     pid_t first = play("first", NULL, PLAYER);
     paths("first", SINK);
     /* The same node name alone must not opt a third-party filter into exclusions. */
@@ -192,8 +279,9 @@ static void persisted(void)
     g_autofree char *token = setting("default_output");
     g_autofree char *fixed = ctl("activate", "--device", token);
     pid_t third = play("third", NULL, "");
-    paths("first", SINK, "third", EFFECT);
+    paths("first", SINK, "third", EFFECT, OUT, SINK);
     list(EXCLUDED, FALLBACK);
+    split_stream(display);
     stop(first);
     edit("restore", FALLBACK);
     first = play("first", NULL, PLAYER);
@@ -222,7 +310,7 @@ int main(int argc, char **argv)
     live(display);
     stop(policy);
     policy = staged_policy();
-    persisted();
+    persisted(display);
     if (display) stop(display);
     stop(policy);
     stop(server);

@@ -56,8 +56,8 @@
         <property name="icon-name">view-app-grid-symbolic</property>
         <child>
           <object class="AdwPreferencesGroup">
-            <property name="title">Exclusions</property>
-            <property name="description">Excluded apps skip processing on all outputs and may sound louder.</property>
+            <property name="title">Playback Routes</property>
+            <property name="description">One row per playback stream. Refresh to check the current routes.</property>
             <property name="header-suffix">
               <object class="GtkButton" id="refresh-applications">
                 <property name="icon-name">view-refresh-symbolic</property>
@@ -70,6 +70,18 @@
                 <style><class name="flat"/></style>
               </object>
             </property>
+            <child>
+              <object class="GtkListBox" id="stream-list">
+                <property name="selection-mode">none</property>
+                <style><class name="boxed-list"/></style>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="AdwPreferencesGroup">
+            <property name="title">Exclusions</property>
+            <property name="description">Excluded apps skip processing on all outputs and may sound louder.</property>
             <child>
               <object class="GtkListBox" id="application-list">
                 <property name="selection-mode">none</property>

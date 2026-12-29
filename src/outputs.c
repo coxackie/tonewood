@@ -22,7 +22,7 @@ struct observation {
     int route_seq, route_sync;
     uint64_t serial;
     enum pw_node_state state;
-    bool effects, metadata, player, conflict, received, stale, routes_known;
+    bool effects, metadata, player, conflict, received, stale, routes_known, sink;
     int32_t rate;
     char *name;
     const char *transport;
@@ -230,6 +230,10 @@ static void node_info(void *data, const struct pw_node_info *info)
         "device.profile.name", "api.bluez5.address", "api.bluez5.profile", NULL};
     const struct spa_dict *p = info->props;
     bool update = !o->effects && capture(o, p, keys);
+    uint64_t serial;
+    o->sink = !o->effects && spa_streq(spa_dict_lookup(p, PW_KEY_MEDIA_CLASS), "Audio/Sink") &&
+              !spa_dict_lookup(p, PW_KEY_NODE_LINK_GROUP) && !spa_atob(spa_dict_lookup(p, "filter.smart")) &&
+              spa_atou64(spa_dict_lookup(p, PW_KEY_OBJECT_SERIAL), &serial, 10) && serial == o->serial;
     const char *api = spa_dict_lookup(p, PW_KEY_DEVICE_API);
     const char *profile = spa_dict_lookup(p, "device.profile.name");
     const char *name = spa_dict_lookup(p, PW_KEY_NODE_NAME);
@@ -388,6 +392,12 @@ enum pw_node_state output_state(const struct outputs *outputs, uint32_t id)
 {
     const struct observation *o = find(outputs, id);
     return o ? o->state : PW_NODE_STATE_CREATING;
+}
+
+bool running_sink(const struct outputs *outputs, uint32_t id, uint64_t serial)
+{
+    const struct observation *o = find(outputs, id);
+    return o && o->sink && serial && o->serial == serial && o->state == PW_NODE_STATE_RUNNING;
 }
 
 const char *connector(const struct outputs *outputs, uint32_t id)

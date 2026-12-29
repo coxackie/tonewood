@@ -621,6 +621,8 @@ static void held(const char *state, const char *route)
     assert(!field(s, "trim_scale"));
     g_autoptr(Json) g = graph();
     assert(!links(g, OUT, NULL) && stereo(g, PLAY, EFFECT));
+    g_autofree char *streams = RUN(controller, "streams");
+    assert(g_regex_match_simple("^unknown\t\t[^\t\r\n]+\n\\z", streams, 0, 0));
     reject(NULL, binding(s), "trim", "0.5");
 }
 

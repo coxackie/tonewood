@@ -185,8 +185,13 @@ Open **Preferences** with `Ctrl+,`.
   start or stop the current engine. While enabled, installed clients also use
   `tonewood.service` for manual System Output starts. Checkout builds, custom
   remotes and fixed routes stay standalone. See [`tonewoodctl autostart`](CONTROL.md#start-at-login).
-- **Applications:** switch an app on to exclude it across outputs and presets.
-  Refresh to see current players and saved exclusions. No apps are excluded by
+- **Applications → Playback Routes:** see where each stream is linked, even
+  without the exclusions hook. One app can have several streams. **Refresh**
+  checks both lists again; this is not a live meter. A bypassed stream still
+  passes through the engine. If the route is unavailable, start playback and
+  refresh. The same information is available from [`tonewoodctl streams`](CONTROL.md#tonewoodctl-streams).
+- **Applications → Exclusions:** switch an app on to exclude it across outputs
+  and presets. A player can still explicitly choose the engine. No apps are excluded by
   default. **Excluded apps skip gain and limiting and may sound louder.**
   Exclusions in GTK and [`tonewoodctl applications`](CONTROL.md#application-exclusions)
   require the [WirePlumber hook](packaging/README.md#application-exclusions)
@@ -198,7 +203,7 @@ Open **Preferences** with `Ctrl+,`.
 | What you see | What to do |
 | --- | --- |
 | Waiting for an output | Choose a physical stereo output in your desktop settings, not **Tonewood (Audio Processing)**. The engine can stay on while it waits. |
-| Idle or Running, but no audible change | Check the selected device, bypass and application exclusions. Running describes the route, not a particular app. **Verify Controls** checks effect settings during playback, not sound levels. |
+| Idle or Running, but no audible change | Check **Applications → Playback Routes**, bypass and exclusions. Running describes the engine, not a particular app. **Verify Controls** checks effect settings during playback, not sound levels. |
 | Settings did not refresh | Finish any open edit, then use `Ctrl+R`. A new output can have different effects and bypass settings. |
 | Unavailable, failed or conflicting route | Stop or mute playback. Check a fresh `snapshot` and the [state table](CONTROL.md#following-system-output). Never guess a token, kill by name or assume the engine stopped. |
 | Restart required after updating | The previous engine may still be processing. Follow the [verified deactivation and restart procedure](CONTROL.md#package-updates). |

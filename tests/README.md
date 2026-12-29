@@ -89,7 +89,7 @@ sh tests/run-isolated reliability --clocks --sustained
 | [transitions](check-transitions.c) | Live gain ramps, interrupted edits, missing profiler and explicit recovery. Check guarded and unrestricted bypass and restore on fixed and Follow routes at both rates, including downstream audio and unchanged files on refusal. |
 | [capacity](check-capacity.c) | Eight simultaneous graphs, serialized clear order, partial failures, restore and detached handoffs with the guard enabled. Start playback during an idle control read and check downstream gain or detachment if gain is missing. |
 | [handoff](check-handoff.c) | Clean SIGTERM and direct routing without MPRIS Pause on deactivation; sink loss must pause. Not a continuity test. |
-| [applications](check-applications.c) | Missing and staged WirePlumber policy, app identity, exclusions, explicit targets, persistence and offline removal. |
+| [applications](check-applications.c) | Missing and staged WirePlumber policy, app identity, exclusions, explicit targets, persistence and offline removal. Compare `streams` with independent links, including duplicate apps, bypass, pinned outputs, incomplete and split channels. |
 | [upgrade](check-upgrade.c) | Replace running binaries and plugins. Check continuity, ownership, protocol mismatch, blocked edits, explicit deactivation and relaunch. |
 
 | Signal or effect suite | Coverage and narrower selections |
@@ -225,7 +225,7 @@ launches on a private bus. The [full GTK run](check-gui.c) also checks
 reconnection, per-output settings and server loss. Closing the window must
 leave processing intact; killing the client must release its `watch` process.
 [Applications](applications-gtk.c) adds GTK checks to the policy suite,
-including reopening Preferences during a write.
+including playback routes independent of exclusions and reopening Preferences during a write.
 The [Shell driver](check-gnome.c) stages the extension and uses [Clutter
 signals](gnome.js) and [injected snapshots](gnome-controller.js) to check
 icons, gestures and stale controls. A real guard refusal during synthetic

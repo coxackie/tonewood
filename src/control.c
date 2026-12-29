@@ -32,6 +32,10 @@ struct object {
     uint32_t id;
     enum { NODE, PORT, LINK } kind;
     struct pw_properties *props;
+    /* Only `streams` binds players and their links. */
+    struct pw_proxy *probe;
+    uint32_t ports;
+    bool identified, grouped, active;
 };
 
 struct session {
@@ -50,7 +54,7 @@ struct session {
     int32_t rate;
     uint64_t serial, output_serial, target;
     int seq, pidfd, lock, notify_fd;
-    bool done, failed, bound, running, changed, unlocked, unknown, snapshot;
+    bool done, failed, bound, running, changed, unlocked, unknown, snapshot, streams;
     bool watching, untargeted, stale, helper, pending;
     bool updated, incompatible, supervised, import_error;
     uint32_t helper_fd, modules;
@@ -107,6 +111,67 @@ static void watch_state(void *data, const struct pw_client_info *info)
     if (info->props && spa_dict_lookup(info->props, FOLLOW_STATE)) s->outputs.changed = true;
 }
 
+static struct object *lookup(const struct session *s, uint32_t id)
+{
+    for (struct object *o = s->objects; o; o = o->next)
+        if (o->id == id) return o;
+    return NULL;
+}
+
+static bool playback(const struct object *o)
+{
+    return o && o->kind == NODE && spa_streq(prop(o, PW_KEY_MEDIA_CLASS), "Stream/Output/Audio");
+}
+
+static bool same_serial(const struct object *o, const struct spa_dict *props)
+{
+    uint64_t value;
+    return props && spa_atou64(spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL), &value, 10) &&
+           value && value == serial(o);
+}
+
+static void player_info(void *data, const struct pw_node_info *info)
+{
+    struct object *o = data;
+    if (info->change_mask & PW_NODE_CHANGE_MASK_STATE) o->active = info->state == PW_NODE_STATE_RUNNING;
+    if (info->change_mask & PW_NODE_CHANGE_MASK_OUTPUT_PORTS) o->ports = info->n_output_ports;
+    if (!(info->change_mask & PW_NODE_CHANGE_MASK_PROPS)) return;
+    const struct spa_dict *p = info->props;
+    o->identified = false;
+    if (info->id != o->id || !same_serial(o, p) ||
+        !spa_streq(spa_dict_lookup(p, PW_KEY_MEDIA_CLASS), "Stream/Output/Audio")) return;
+    o->grouped = spa_dict_lookup(p, PW_KEY_NODE_LINK_GROUP) != NULL;
+    static const char *const keys[] = {PW_KEY_APP_NAME, PW_KEY_APP_ID, PW_KEY_APP_PROCESS_BINARY};
+    for (unsigned i = 0; i < SPA_N_ELEMENTS(keys); i++)
+        if (pw_properties_set(o->props, keys[i], spa_dict_lookup(p, keys[i])) < 0) return;
+    o->identified = true;
+}
+
+static void link_info(void *data, const struct pw_link_info *info)
+{
+    struct object *o = data;
+    if (info->change_mask & PW_LINK_CHANGE_MASK_PROPS) o->identified = same_serial(o, info->props);
+    o->active = o->identified && info->state == PW_LINK_STATE_ACTIVE && info->id == o->id &&
+                info->output_node_id == number(o, PW_KEY_LINK_OUTPUT_NODE) &&
+                info->output_port_id == number(o, PW_KEY_LINK_OUTPUT_PORT) &&
+                info->input_node_id == number(o, PW_KEY_LINK_INPUT_NODE) &&
+                info->input_port_id == number(o, PW_KEY_LINK_INPUT_PORT);
+}
+
+static bool probe_stream(struct session *s, struct object *o)
+{
+    static const struct pw_node_events node = {.version = PW_VERSION_NODE_EVENTS, .info = player_info};
+    static const struct pw_link_events link = {.version = PW_VERSION_LINK_EVENTS, .info = link_info};
+    bool player = playback(o);
+    if (!player && (o->kind != LINK || !playback(lookup(s, number(o, PW_KEY_LINK_OUTPUT_NODE))))) return true;
+    o->probe = pw_registry_bind(s->registry, o->id, player ? PW_TYPE_INTERFACE_Node : PW_TYPE_INTERFACE_Link,
+                                player ? PW_VERSION_NODE : PW_VERSION_LINK, sizeof(struct spa_hook));
+    if (!o->probe) return false;
+    struct spa_hook *hook = pw_proxy_get_user_data(o->probe);
+    return player ? pw_node_add_listener((struct pw_node *)o->probe, hook, &node, o) >= 0 :
+                    pw_link_add_listener((struct pw_link *)o->probe, hook, &link, o) >= 0;
+}
+
 static void added(void *data, uint32_t id, uint32_t permissions, const char *type,
                   uint32_t version, const struct spa_dict *props)
 {
@@ -130,6 +195,7 @@ static void added(void *data, uint32_t id, uint32_t permissions, const char *typ
     o->kind = kind;
     o->next = s->objects;
     s->objects = o;
+
     if (s->watching && !s->watch_owner && kind == NODE && spa_streq(prop(o, PW_KEY_NODE_NAME), SINK_NAME)) {
         static const struct pw_client_events events = {.version = PW_VERSION_CLIENT_EVENTS, .info = watch_state};
         s->client_id = number(o, PW_KEY_CLIENT_ID);
@@ -153,6 +219,7 @@ static void removed(void *data, uint32_t id)
         if (o->id == id) {
             invalidate(s, o);
             *p = o->next;
+            if (o->probe) pw_proxy_destroy(o->probe);
             pw_properties_free(o->props);
             free(o);
             break;
@@ -221,8 +288,13 @@ static bool discover(struct session *s, struct pw_context *ctx)
     if (!s->registry) return false;
     bool bound = s->apps ? applications_bind(s->apps, s->registry) :
                  pw_registry_add_listener(s->registry, &s->registry_hook, &globals, s) >= 0;
-    /* Bindings requested by the registry callbacks need their own round trip. */
-    return bound && sync_core(s) && sync_core(s);
+    if (!bound || !sync_core(s)) return false;
+    /* Resolve link sources only after enumeration, then collect all bindings
+     * in the same second round trip as the output observers. */
+    if (s->streams)
+        for (struct object *o = s->objects; o; o = o->next)
+            if (!probe_stream(s, o)) return false;
+    return sync_core(s);
 }
 
 static bool watch(struct session *s)
@@ -1275,6 +1347,64 @@ rejected:
     return false;
 }
 
+/* Each source is visited once, after the final dispatch. Mark covered output
+ * ports, not just links: fan-out on one channel cannot account for another. */
+static const struct object *stream_target(const struct session *s, const struct object *src,
+                                          bool onward, bool *mixed)
+{
+    if (!src || !src->active || !src->ports) return NULL;
+    const struct object *target = NULL;
+    unsigned covered = 0, stereo = 0;
+    for (struct object *l = s->objects; l; l = l->next) {
+        if (l->kind != LINK || number(l, PW_KEY_LINK_OUTPUT_NODE) != src->id) continue;
+        struct object *out = lookup(s, number(l, PW_KEY_LINK_OUTPUT_PORT));
+        const struct object *in = lookup(s, number(l, PW_KEY_LINK_INPUT_PORT));
+        const struct object *sink = lookup(s, number(l, PW_KEY_LINK_INPUT_NODE));
+        if (!l->active || !out || out->kind != PORT || number(out, PW_KEY_NODE_ID) != src->id ||
+            !spa_streq(prop(out, PW_KEY_PORT_DIRECTION), "out") || !sink || sink->kind != NODE ||
+            !in || in->kind != PORT || number(in, PW_KEY_NODE_ID) != sink->id ||
+            !spa_streq(prop(in, PW_KEY_PORT_DIRECTION), "in")) return NULL;
+        const char *ch = prop(out, PW_KEY_AUDIO_CHANNEL);
+        if (!ch || !*ch || !spa_streq(ch, prop(in, PW_KEY_AUDIO_CHANNEL))) return NULL;
+        if (sink->id == s->sink_id ? !onward : !running_sink(&s->outputs, sink->id, serial(sink))) return NULL;
+        if (target && sink != target) *mixed = true;
+        target = sink;
+        if (!out->active) covered++;
+        out->active = true;
+        if (src->id == s->output_id)
+            stereo |= spa_streq(ch, "FL") ? 1u : spa_streq(ch, "FR") ? 2u : 0u;
+    }
+    if (covered != src->ports || (src->id == s->output_id && stereo != 3)) return NULL;
+    return target;
+}
+
+static bool streams(const struct session *s, const struct chain *selection)
+{
+    for (const struct object *o = s->objects; o; o = o->next)
+        if (playback(o) && !o->identified) {
+            fputs("tonewoodctl: cannot confirm playback stream identity\n", stderr);
+            return false;
+        }
+    /* route() has checked that both outgoing links have one destination. */
+    const struct object *destination = NULL;
+    if (selection && s->running && supported_rate(s) && !unfinished())
+        destination = stream_target(s, lookup(s, s->output_id), false, &(bool){false});
+    for (const struct object *o = s->objects; o; o = o->next) {
+        if (!playback(o) || o->grouped || o->id == s->output_id) continue;
+        bool mixed = false;
+        const struct object *sink = stream_target(s, o, destination != NULL, &mixed);
+        const char *kind = !sink ? "unknown" : mixed ? "mixed" : sink->id != s->sink_id ? "direct" :
+                           selection->bypass ? "bypassed" : "through";
+        printf("%s\t", kind);
+        if (sink && !mixed) description(s, sink->id == s->sink_id ? destination : sink);
+        putchar('\t');
+        if (!print_text(prop(o, PW_KEY_APP_NAME), true) && !print_text(prop(o, PW_KEY_APP_ID), true) &&
+            !print_text(prop(o, PW_KEY_APP_PROCESS_BINARY), true)) fputs("Unknown application", stdout);
+        putchar('\n');
+    }
+    return !fflush(stdout) && !ferror(stdout);
+}
+
 static bool snapshot(struct session *s, int found)
 {
     if (found && (found != 1 || !attach(s, 0) || (s->running && !readback(s, NULL)))) {
@@ -1286,15 +1416,16 @@ static bool snapshot(struct session *s, int found)
         fputs("tonewoodctl: runtime directory changed; retry snapshot\n", stderr);
         return false;
     }
+    struct chain c;
+    bool selected = found && !s->incompatible && editable(s) && s->lock >= 0 &&
+                    load_chain(SELECTION, s->route, &c) && same_output(s, &c);
+    if (s->streams) return streams(s, selected ? &c : NULL);
     puts("version\t1");
     printf("route\t%s\n", found ? s->base : "inactive");
     if (found) {
-        struct chain c;
         printf("engine_protocol\t%s\ncontroller_protocol\t%s\n", s->protocol, ENGINE_PROTOCOL);
         if (s->updated) puts("engine_updated\t1");
         if (s->incompatible) puts("restart_required\t1");
-        bool selected = !s->incompatible && editable(s) && s->lock >= 0 &&
-                        load_chain(SELECTION, s->route, &c) && same_output(s, &c);
         if (*s->follow) {
             const char *state = !s->incompatible && !selected && editable(s) ? "failed" : s->follow;
             printf("follow\t%s\nbinding\t%s\n", state, s->route);
@@ -1468,7 +1599,7 @@ int main(int argc, char **argv)
     if (argc >= 2 && spa_streq(argv[1], "autostart"))
         return autostart(argc == 3 ? argv[2] : NULL);
     if (argc < 2 || argc > 5) {
-        fputs("usage: tonewoodctl --version | list | presets | graphic-presets | status | snapshot | watch | follow\n"
+        fputs("usage: tonewoodctl --version | list | presets | graphic-presets | status | snapshot | streams | watch | follow\n"
               "       tonewoodctl check-autoeq PATH\n"
               "       tonewoodctl autostart status|enable|disable\n"
               "       tonewoodctl bypass-guard status|enable|disable\n"
@@ -1503,7 +1634,13 @@ int main(int argc, char **argv)
         return list_graphic_presets() ? EXIT_SUCCESS : EXIT_FAILURE;
     if (argc == 2 && spa_streq(argv[1], "presets"))
         return list_presets("") && !fflush(stdout) && !ferror(stdout) ? EXIT_SUCCESS : EXIT_FAILURE;
-    struct session s = {.pidfd = -1, .lock = -1, .notify_fd = -1, .snapshot = argc == 2 && spa_streq(argv[1], "snapshot")};
+    struct session s = {.pidfd = -1, .lock = -1, .notify_fd = -1};
+    s.streams = spa_streq(argv[1], "streams");
+    if (s.streams && argc != 2) {
+        fputs("usage: tonewoodctl streams\n", stderr);
+        return EXIT_FAILURE;
+    }
+    s.snapshot = s.streams || (argc == 2 && spa_streq(argv[1], "snapshot"));
     if (argc == 2 && spa_streq(argv[1], "--service-follow")) {
         s.notify_fd = service_launcher();
         if (s.notify_fd < 0) {
@@ -1539,6 +1676,7 @@ int main(int argc, char **argv)
             s.watching = false;
             s.outputs.notify = NULL;
             forget_output(&s.outputs, PW_ID_ANY);
+            while (s.objects) removed(&s, s.objects->id);
             pw_context_destroy(ctx);
         }
         pw_loop_leave(s.loop);
@@ -1547,8 +1685,6 @@ int main(int argc, char **argv)
     if (apps.active) pw_properties_free(apps.active);
     if (apps.excluded) pw_properties_free(apps.excluded);
     pw_deinit();
-    while (s.objects)
-        removed(&s, s.objects->id);
     if (s.pidfd >= 0) close(s.pidfd);
     if (s.lock >= 0) close(s.lock);
     if (subscribe && !ok)

@@ -27,3 +27,5 @@ int32_t output_rate(const struct outputs *outputs, uint32_t id);
 void output_key(const struct outputs *outputs, uint32_t id, char key[OUTPUT_BYTES]);
 const char *connector(const struct outputs *outputs, uint32_t id);
 enum pw_node_state output_state(const struct outputs *outputs, uint32_t id);
+/* Do not mistake another filter's input for the end of a playback path. */
+bool running_sink(const struct outputs *outputs, uint32_t id, uint64_t serial);

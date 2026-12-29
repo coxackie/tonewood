@@ -145,6 +145,37 @@ the default as a routing command.
 Offer **Verify Controls** only for `check=cached`, `recovery=0` and no
 `route_error`. Playback can stop between the snapshot and the command.
 
+## `tonewoodctl streams`
+
+No arguments. Take a read-only snapshot of playback links, without changing
+routing or refreshing DSP controls. No exclusion policy, GTK or running engine
+is required. Like `snapshot`, this waits up to 500 ms for the command lock
+before discovery. A failed enumeration or unverified host is an error, **not**
+an empty list. Check exit status before using stdout.
+
+One LF-terminated UTF-8 `KIND<TAB>OUTPUT<TAB>APPLICATION` record per observed
+`Stream/Output/Audio` node, excluding grouped filter streams and Tonewood's
+outgoing leg. No header; zero records is valid. Preserve the empty middle field
+and duplicate rows. Order is unspecified. Labels are sanitised plain text as in
+`snapshot`, not stable IDs, exclusion keys or markup. `APPLICATION` uses the
+application name, ID or process binary, falling back to `Unknown application`.
+The controller does not request track titles. Keep app and output names private.
+
+| `KIND` | Observed path | `OUTPUT` |
+| --- | --- | --- |
+| `through` | All channels enter the verified engine with an active onward stereo path. Master bypass is off; individual effects may all be off. | Destination label |
+| `bypassed` | Same path, with master bypass selected. | Destination label |
+| `direct` | All channels go directly to one other audio sink. This need not be a physical device. | Sink label |
+| `mixed` | Complete active paths to different sinks, including split channels or fan-out. | Empty |
+| `unknown` | Incomplete, idle, unlinked, unsupported or ambiguous path. | Empty |
+
+Treat unfamiliar kinds as unknown. A stream reaching an engine that is detached,
+switching or awaiting recovery is not a confirmed path. Bypass comes from the
+matching committed selection. This reports **links, not audibility, DSP verification
+or exclusion intent**. A player may explicitly target the engine despite an
+exclusion, and two streams from one app can differ. Refresh on demand; `watch`
+does not track ordinary player changes.
+
 ## Application exclusions
 
 The engine installation includes a WirePlumber hook. These commands require

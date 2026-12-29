@@ -43,7 +43,11 @@ static unsigned fields(const Snapshot *s, const char *const pairs[])
 static void defaults(const char *key, const char *route, bool lost)
 {
     g_autoptr(Snapshot) s = snapshot();
-    if (!route) assert(access(RUNTIME, F_OK) < 0 && errno == ENOENT);
+    if (!route) {
+        g_autofree char *out = RUN(controller, "streams");
+        EQ(out, "");
+        assert(access(RUNTIME, F_OK) < 0 && errno == ENOENT);
+    }
     g_autofree char *output = destination();
     if (key) EQ(output, key);
     assert(g_hash_table_size(s->outputs) == 1 && g_hash_table_contains(s->outputs, output) && !s->presets->len);
@@ -104,6 +108,8 @@ static char *explicit_route(void)
     char *route = ctl("activate", "--explicit", key);
     status_is(route);
     defaults(key, route, false);
+    silent_failure(NULL, ARGS(controller, "streams", "extra"));
+    silent_failure(NULL, ARGS(controller, route, "streams"));
     reject(NULL, "activate", "--device", key);
     reject(NULL, key, "deactivate");
     apply(route, "trim", "0.5");
@@ -143,16 +149,21 @@ static void foreign(void)
         target, target);
     pid_t owner = START(BIN "reference", args);
     WAIT(3, is_routed());
+    pid_t play = play_stream(PLAY, EFFECT, NULL);
+    active_path(SINK, true);
     g_autoptr(Json) g = graph();
     g_autofree char *route = g_strdup_printf("%u:%" G_GINT64_FORMAT, cookie(g), serial(node(g, EFFECT)));
     g_autofree char *path = link_signature(g);
     reject(NULL, "activate", "--explicit", key);
     reject(NULL, "status");
     silent_failure("ownership", ARGS(controller, "snapshot"));
+    silent_failure("ownership", ARGS(controller, "streams"));
     reject(NULL, route, "trim", "0.5");
     reject(NULL, route, "deactivate");
     assert(waitpid(owner, NULL, WNOHANG) == 0);
     same_links(path);
+    stop(play);
+    WAIT(3, is_routed());
     measure(48000, EFFECT, true, 1);
     stop(owner);
     WAIT(3, !has_node(EFFECT));
@@ -387,11 +398,17 @@ static void failures(const char *route, const Impulse *cold)
     assert(strstr(status, "recovery=required"));
     g_autoptr(Snapshot) s = snapshot();
     fields(s, ARGS("recovery", "1", "trim_scale", "0.25", "check", "cached"));
+    active_path(SINK, true);
+    g_autofree char *streams = RUN(controller, "streams");
+    assert(g_regex_match_simple("^unknown\t\t[^\t\r\n]+\n\\z", streams, 0, 0));
     assert(!access(CANDIDATE, F_OK));
     unchanged(SELECTION, previous);
     reject(NULL, route, "eq", "off");
     matched(route, 7, "restore");
     assert(access(CANDIDATE, F_OK) < 0 && errno == ENOENT);
+    active_path(SINK, true);
+    g_autofree char *restored = RUN(controller, "streams");
+    assert(g_regex_match_simple("^through\t[^\t\r\n]+\t[^\t\r\n]+\n\\z", restored, 0, 0));
 
     change_graph(4, NULL);
     write_wav(ROOM, 48000, &(Tap){1, 1}, 1);
@@ -505,6 +522,8 @@ static void unsupported_rate(void)
     Playback p = playback(32000, EFFECT, true, TRACKS);
     g_autofree char *status = ctl("status");
     assert(strstr(status, "target_rate=32000 "));
+    g_autofree char *streams = RUN(controller, "streams");
+    assert(g_regex_match_simple("^unknown\t\t[^\t\r\n]+\n\\z", streams, 0, 0));
     reject("unsupported or unknown destination rate", route, "crossfeed", "default");
     reject("unsupported or unknown destination rate", route, "limiter", "on");
     reject(NULL, route, "eq", BANDS);
@@ -537,4 +556,5 @@ int main(void)
     s = session(32000);
     unsupported_rate();
     end_session(s);
+    silent_failure("cannot connect", ARGS(controller, "streams"));
 }
