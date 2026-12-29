@@ -161,7 +161,19 @@ static void missing(bool display)
 static void live(bool display)
 {
     list(NULL);
-    if (display) gui("empty");
+    if (display) {
+        gui("empty");
+        assert(!g_mkdir_with_parents(".local/share/applications", 0700));
+        assert(g_file_set_contents(".local/share/applications/" ID ".desktop",
+            "[Desktop Entry]\nType=Application\nName=Music <Box>\nExec=/usr/bin/true\n", -1, NULL));
+        pid_t named = play_as("named", "0", PLAYER, ID);
+        WAIT(3, has_node("named"));
+        streams(ARGS("unknown", "", ID));
+        list("0\t" KEY "\t" ID);
+        gui("names");
+        stop(named);
+        WAIT(3, !has_node("named"));
+    }
     Device a, b;
     pair(&a, &b);
     pid_t first = play("first", NULL, PLAYER), second = play("second", NULL, PLAYER);

@@ -17,7 +17,7 @@ CFLAGS ?= -O2
 CSTD := -std=c23
 WARN := $(CSTD) -Wall -Wextra -Werror
 PW_DEPS := 'libpipewire-0.3 >= 1.6.8' libspa-0.2
-GTK_DEPS := 'gtk4 >= 4.18' 'libadwaita-1 >= 1.7' 'glib-2.0 >= 2.80' gio-2.0 gobject-2.0 cairo pango pangocairo
+GTK_DEPS := 'gtk4 >= 4.18' 'libadwaita-1 >= 1.7' 'glib-2.0 >= 2.80' gio-2.0 gio-unix-2.0 gobject-2.0 cairo pango pangocairo
 # Query only the requested target's dependencies. A failed $(shell ...) alone returns empty flags.
 pkg = $(shell $(PKG_CONFIG) $(1))$(if $(filter 0,$(.SHELLSTATUS)),,$(error $(PKG_CONFIG) failed for $(1)))
 VERSION_FLAG := -DAPP_VERSION='"$(VERSION)"'

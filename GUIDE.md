@@ -189,7 +189,9 @@ Open **Preferences** with `Ctrl+,`.
   without the exclusions hook. One app can have several streams. **Refresh**
   checks both lists again; this is not a live meter. A bypassed stream still
   passes through the engine. If the route is unavailable, start playback and
-  refresh. The same information is available from [`tonewoodctl streams`](CONTROL.md#tonewoodctl-streams).
+  refresh. If an app reports a desktop ID as its name, hover over the shortened
+  name to see the original label. [`tonewoodctl streams`](CONTROL.md#tonewoodctl-streams)
+  reports the original labels.
 - **Applications → Exclusions:** switch an app on to exclude it across outputs
   and presets. A player can still explicitly choose the engine. No apps are excluded by
   default. **Excluded apps skip gain and limiting and may sound louder.**
@@ -250,8 +252,8 @@ because it changed device names.
 
 ### Optional components
 
-- **GTK client:** GTK ≥ 4.18, libadwaita ≥ 1.7, GLib ≥ 2.80 (including GIO
-  and GObject), Cairo, Pango and PangoCairo. Building also needs their
+- **GTK client:** GTK ≥ 4.18, libadwaita ≥ 1.7, GLib ≥ 2.80 (including GIO,
+  its Unix headers and GObject), Cairo, Pango and PangoCairo. Building also needs their
   development files and `glib-compile-resources`. The full-colour and symbolic
   icons use the hicolor theme. Tested with GTK 4.24.2, libadwaita 1.10.0 and GLib 2.90.2.
 - **Top bar:** GNOME Shell 51 and the engine. The GTK client is optional.

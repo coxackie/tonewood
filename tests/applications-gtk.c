@@ -39,7 +39,7 @@ static unsigned routes(GtkWidget *widget, const char *prefix)
         if (!text || !g_str_has_prefix(text, prefix)) return 0;
         g_assert_false(adw_preferences_row_get_use_markup(ADW_PREFERENCES_ROW(widget)));
         const char *title = g_str_equal(prefix, "Mixed routes") ? "Split <Player>" :
-                            g_str_equal(prefix, "Route unavailable") ? "local.Test.Player" : "Test <Player>";
+                            g_str_equal(prefix, "Route unavailable") ? "Player" : "Test <Player>";
         g_assert_nonnull(find(widget, title));
         return 1;
     }
@@ -70,6 +70,12 @@ int main(int argc, char **argv)
     } else if (g_str_equal(argv[1], "missing")) {
         wait_for(page, "Could not confirm exclusions");
         g_assert_cmpuint(routes(page, "Route unavailable"), ==, 1);
+    } else if (g_str_equal(argv[1], "names")) {
+        GtkWidget *excluded = wait_for(page, "id:local.Test.Player");
+        g_assert_nonnull(find(excluded, "Music <Box>"));
+        GtkWidget *route = gtk_widget_get_ancestor(find(page, "Route unavailable"), ADW_TYPE_ACTION_ROW);
+        g_assert_nonnull(find(route, "Music <Box>"));
+        g_assert_cmpstr(gtk_widget_get_tooltip_text(route), ==, "local.Test.Player");
     } else if (g_str_equal(argv[1], "bypassed")) {
         row(page, TRUE);
         g_assert_cmpuint(routes(page, "Through Test Engine (bypassed) → "), ==, 2);
